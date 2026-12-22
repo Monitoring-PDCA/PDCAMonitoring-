@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AP Tracker — DLP, KLIKDLP &amp; ITD Audit</title>
+  <title>PDCA KLIK &amp; DLP</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -146,25 +146,6 @@
     </div>
   </div>
 
-  <!-- Modal: Audit Trail per AP -->
-  <div id="ap-trail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
-      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
-          <h3 id="ap-trail-title" class="font-semibold text-sm">Riwayat Audit Trail</h3>
-        </div>
-        <button onclick="closeModal('ap-trail-modal')" class="text-slate-400 hover:text-white p-1">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <div id="ap-trail-body" class="p-5 max-h-96 overflow-y-auto space-y-3 text-xs"></div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
-        <button onclick="closeModal('ap-trail-modal')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Tutup</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal: Confirm Reset / Delete -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
@@ -194,27 +175,13 @@
           <i class="fa-solid fa-list-check text-white text-sm"></i>
         </div>
         <div>
-          <div class="font-bold text-white text-sm tracking-tight leading-tight">AP Tracker</div>
-          <div class="text-[11px] text-slate-400">DLP • KLIKDLP • ITD Audit</div>
+          <div class="font-bold text-white text-sm tracking-tight leading-tight">PDCA KLIK &amp; DLP</div>
+          <div class="text-[11px] text-slate-400">Monitoring Activity Plan</div>
         </div>
       </div>
       <button onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
         <i class="fa-solid fa-xmark"></i>
       </button>
-    </div>
-
-    <!-- Role Switcher (Active User) -->
-    <div class="px-4 pt-4 pb-2">
-      <label for="role-select" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Peran / User Aktif (Audit Trail)</label>
-      <div class="relative">
-        <i class="fa-solid fa-user-shield text-blue-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        <select id="role-select" onchange="changeActiveRole(this.value)" class="w-full pl-8 pr-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-white focus:outline-none focus:border-blue-500 cursor-pointer">
-          <option value="Auditor (ITD)">Auditor (ITD)</option>
-          <option value="Admin DLP">Admin DLP</option>
-          <option value="Admin KLIKDLP">Admin KLIKDLP</option>
-          <option value="Manager">Manager</option>
-        </select>
-      </div>
     </div>
 
     <!-- Navigation Links -->
@@ -242,11 +209,6 @@
         <span id="sidebar-ap-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
       </button>
 
-      <button data-tab="trail" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
-        <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
-        <span class="flex-1 text-left">Audit Trail</span>
-        <span id="sidebar-trail-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
-      </button>
     </nav>
 
     <!-- Database & Backup Utilities -->
@@ -284,7 +246,7 @@
         </button>
         <div class="min-w-0">
           <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Dashboard Overview</h1>
-          <p id="page-subtitle" class="text-xs text-slate-500 truncate">Ringkasan eksekutif Tracking Activity Plan DLP, KLIKDLP &amp; ITD Audit</p>
+          <p id="page-subtitle" class="text-xs text-slate-500 truncate">Ringkasan eksekutif Tracking Activity Plan PDCA KLIK &amp; DLP</p>
         </div>
       </div>
 
@@ -747,37 +709,6 @@
         </div>
       </section>
 
-      <!-- ===================================== -->
-      <!-- TAB 5: AUDIT TRAIL / LOG PERUBAHAN    -->
-      <!-- ===================================== -->
-      <section id="tab-trail" class="tab-panel hidden space-y-5">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Audit Trail — Riwayat Perubahan Sistem</h2>
-              <p class="text-xs text-slate-500">Mencatat seluruh penambahan, perubahan status, pengeditan, dan penghapusan beserta peran pengguna</p>
-            </div>
-            <div class="relative w-full sm:w-64">
-              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
-              <input id="trail-search" oninput="renderTrailTable()" type="text" placeholder="Cari ID AP, aksi, atau user..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Waktu</th>
-                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Pengguna / Role</th>
-                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Aksi</th>
-                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Ref ID</th>
-                  <th class="px-4 py-3 font-semibold min-w-[260px]">Detail Perubahan</th>
-                </tr>
-              </thead>
-              <tbody id="trail-table-body" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
 
     </main>
   </div>
@@ -787,7 +718,7 @@
     // =========================================================================
     // 1. INDEXEDDB WRAPPER (Fallback ke localStorage jika IndexedDB diblokir)
     // =========================================================================
-    const DB_NAME = 'APTrackerDB_v2';
+    const DB_NAME = 'PDCA_KLIK_DLP_DB_v1';
     const DB_VERSION = 1;
     const STORE_NAME = 'appState';
     const FALLBACK_KEY = 'ap_tracker_v2_fallback';
@@ -868,7 +799,6 @@
     // =========================================================================
     function buildDefaultState() {
       return {
-        activeRole: 'Auditor (ITD)',
         activityPlans: [
           {
             id: 'AP-ITD-001',
@@ -991,11 +921,6 @@
             dataUrl: '',
             uploadDate: '2026-09-22'
           }
-        ],
-        auditTrail: [
-          { time: '2026-12-22 09:00', role: 'Auditor (ITD)', action: 'INIT', refId: 'SYSTEM', detail: 'Inisialisasi data awal DLP, KLIKDLP & ITD Audit (KGW21 Semarang).' },
-          { time: '2026-10-05 16:20', role: 'Manager', action: 'STATUS', refId: 'AP-ITD-002', detail: 'Mengubah status Open → Done (pengadaan seragam disetujui GA).' },
-          { time: '2026-10-02 14:10', role: 'Admin DLP', action: 'STATUS', refId: 'AP-ITD-001', detail: 'Mengubah status Open → Done (2 gembok & dual custody diterapkan).' }
         ]
       };
     }
@@ -1031,17 +956,7 @@
       return Math.round((due - today) / (1000 * 60 * 60 * 24));
     }
 
-    function addTrail(action, refId, detail) {
-      const now = new Date();
-      const stamp = `${getTodayISO()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      state.auditTrail.unshift({
-        time: stamp,
-        role: state.activeRole || 'Auditor (ITD)',
-        action,
-        refId,
-        detail
-      });
-    }
+    function addTrail() {}
 
     async function persist() {
       await savePersistedState(state);
@@ -1050,13 +965,6 @@
 
     function updateSidebarCounts() {
       document.getElementById('sidebar-ap-count').textContent = state.activityPlans.length;
-      document.getElementById('sidebar-trail-count').textContent = state.auditTrail.length;
-    }
-
-    function changeActiveRole(newRole) {
-      state.activeRole = newRole;
-      persist();
-      showToast(`Peran aktif diubah menjadi: ${newRole}`, 'info');
     }
 
     function generateApId(source) {
@@ -1132,8 +1040,7 @@
       overview: { title: 'Dashboard Overview', subtitle: 'Ringkasan eksekutif Tracking Activity Plan DLP, KLIKDLP & ITD Audit' },
       upload:   { title: 'Upload & Auto-List Notulensi', subtitle: 'Ekstrak poin notulen DLP/KLIKDLP otomatis ke Master Listing AP' },
       audit:    { title: 'Repository & Input ITD Audit', subtitle: 'Penyimpanan file LHA/Kertas Kerja/Evidence & input AP terintegrasi' },
-      master:   { title: 'Master Listing Activity Plan', subtitle: 'Tabel terpadu dengan auto-Overdue, inline status & export CSV' },
-      trail:    { title: 'Audit Trail', subtitle: 'Riwayat kronologis setiap perubahan data dan status' }
+      master:   { title: 'Master Listing Activity Plan', subtitle: 'Tabel terpadu dengan auto-Overdue, inline status & export CSV' }
     };
 
     function switchTab(tabId) {
@@ -1158,7 +1065,6 @@
       if (tabId === 'upload') renderNotulenArchives();
       if (tabId === 'audit') renderAuditSection();
       if (tabId === 'master') renderMasterTable();
-      if (tabId === 'trail') renderTrailTable();
     }
 
     function toggleMobileSidebar() {
@@ -1363,7 +1269,6 @@
       const parsed = [];
       lines.forEach((line, idx) => {
         if (idx === 0 && line.toLowerCase().includes('uraian') && line.toLowerCase().includes('pic')) return;
-        // Auto-detect delimiter: tab, semicolon, or comma
         const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
         const parts = line.split(delim).map(p => p.trim().replace(/^"|"$/g, ''));
         if (!parts[0]) return;
@@ -1717,7 +1622,6 @@
             <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(ap.note || '-')}</td>
             <td class="px-4 py-3 text-center whitespace-nowrap">
               <button onclick="openEditModal('${ap.id}')" class="text-slate-500 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition" title="Edit"><i class="fa-solid fa-pen text-xs"></i></button>
-              <button onclick="openApTrailModal('${ap.id}')" class="text-slate-500 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition" title="Lihat Audit Trail"><i class="fa-solid fa-clock-rotate-left text-xs"></i></button>
               <button onclick="promptDeleteAp('${ap.id}')" class="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Hapus"><i class="fa-solid fa-trash-can text-xs"></i></button>
             </td>
           </tr>
@@ -1752,23 +1656,6 @@
       openModal('edit-ap-modal');
     }
 
-    function openApTrailModal(id) {
-      document.getElementById('ap-trail-title').textContent = `Riwayat Audit Trail — ${id}`;
-      const logs = state.auditTrail.filter(t => t.refId === id);
-      document.getElementById('ap-trail-body').innerHTML = logs.length
-        ? logs.map(l => `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-800">${escapeHtml(l.role)}</span>
-              <span class="font-mono text-[11px] text-slate-500">${escapeHtml(l.time)}</span>
-            </div>
-            <div class="text-slate-600"><span class="font-semibold text-blue-700">[${escapeHtml(l.action)}]</span> ${escapeHtml(l.detail)}</div>
-          </div>
-        `).join('')
-        : `<p class="text-center text-slate-400 py-6">Belum ada catatan perubahan untuk ${escapeHtml(id)}.</p>`;
-      openModal('ap-trail-modal');
-    }
-
     function promptDeleteAp(id) {
       openConfirm('Hapus Activity Plan?', `Item ${id} akan dihapus dari Master Listing AP.`, async () => {
         state.activityPlans = state.activityPlans.filter(a => a.id !== id);
@@ -1799,34 +1686,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Master_Listing_AP_${getTodayISO()}.csv`;
+      a.download = `Master_PDCA_KLIK_DLP_${getTodayISO()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('File CSV (Excel-ready) berhasil diunduh.');
-    }
-
-    // =========================================================================
-    // 9. TAB 5: AUDIT TRAIL
-    // =========================================================================
-    function renderTrailTable() {
-      const q = document.getElementById('trail-search').value.trim().toLowerCase();
-      const filtered = state.auditTrail.filter(t =>
-        !q || t.refId.toLowerCase().includes(q) || t.action.toLowerCase().includes(q) || t.role.toLowerCase().includes(q) || t.detail.toLowerCase().includes(q)
-      );
-      const tbody = document.getElementById('trail-table-body');
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">Tidak ada catatan audit trail ditemukan.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = filtered.map(t => `
-        <tr class="hover:bg-slate-50 transition">
-          <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHtml(t.time)}</td>
-          <td class="px-4 py-3 text-xs font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(t.role)}</td>
-          <td class="px-4 py-3 whitespace-nowrap"><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(t.action)}</span></td>
-          <td class="px-4 py-3 font-mono text-xs font-semibold text-blue-700 whitespace-nowrap">${escapeHtml(t.refId)}</td>
-          <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(t.detail)}</td>
-        </tr>
-      `).join('');
     }
 
     // =========================================================================
@@ -1837,7 +1700,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Backup_AP_Tracker_${getTodayISO()}.json`;
+      a.download = `Backup_PDCA_KLIK_DLP_${getTodayISO()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup JSON berhasil diunduh.');
@@ -1854,8 +1717,7 @@
           state = parsed;
           addTrail('RESTORE', 'SYSTEM', `Restore data penuh dari file ${file.name}.`);
           await persist();
-          document.getElementById('role-select').value = state.activeRole || 'Auditor (ITD)';
-          renderAll();
+              renderAll();
           showToast('Restore JSON berhasil! Seluruh data telah dimuat.');
         } catch (err) {
           showToast('Gagal membaca file Backup JSON.', 'error');
@@ -1883,7 +1745,6 @@
       renderNotulenArchives();
       renderAuditSection();
       renderMasterTable();
-      renderTrailTable();
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
@@ -1909,7 +1770,6 @@
         await savePersistedState(state);
       }
 
-      document.getElementById('role-select').value = state.activeRole || 'Auditor (ITD)';
 
       // Sidebar Nav Binding
       document.querySelectorAll('.nav-btn').forEach(btn => {
