@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AP Tracker — DLP, KLIKDLP &amp; ITD Audit</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Font Awesome CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Tab fade animation */
+    .tab-panel { animation: fadeSlide 0.2s ease-out; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Drag & drop zone highlight */
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-3 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 text-sm transition-all duration-300">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toast-msg">Berhasil</span>
+  </div>
+
+  <!-- Hidden file input for Restore JSON -->
+  <input id="restore-json-input" type="file" accept=".json" class="hidden" onchange="handleRestoreJSON(event)" />
+
+  <!-- Modal: Preview / Edit AP -->
+  <div id="edit-ap-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-pen-to-square text-blue-400"></i>
+          <h3 class="font-semibold text-sm">Edit Activity Plan</h3>
+        </div>
+        <button onclick="closeModal('edit-ap-modal')" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="edit-ap-form" class="p-5 space-y-3.5 text-sm">
+        <input type="hidden" id="edit-ap-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ID AP</label>
+            <input id="edit-ap-id-display" type="text" disabled class="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sumber</label>
+            <select id="edit-ap-source" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="DLP">DLP</option>
+              <option value="KLIKDLP">KLIKDLP</option>
+              <option value="ITD Audit">ITD Audit</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Referensi Dokumen</label>
+          <input id="edit-ap-ref" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian Activity Plan</label>
+          <textarea id="edit-ap-desc" rows="3" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">PIC</label>
+            <input id="edit-ap-pic" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
+            <input id="edit-ap-due" type="date" required class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Manual</label>
+            <select id="edit-ap-status" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="Open">Open</option>
+              <option value="Done">Done</option>
+              <option value="Hold">Hold</option>
+              <option value="Void">Void</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Update</label>
+          <input id="edit-ap-note" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('edit-ap-modal')" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Audit Trail per AP -->
+  <div id="ap-trail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+          <h3 id="ap-trail-title" class="font-semibold text-sm">Riwayat Audit Trail</h3>
+        </div>
+        <button onclick="closeModal('ap-trail-modal')" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="ap-trail-body" class="p-5 max-h-96 overflow-y-auto space-y-3 text-xs"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeModal('ap-trail-modal')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Reset / Delete -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+      <div class="p-5 space-y-3 text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+          <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+        </div>
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi Tindakan</h3>
+        <p id="confirm-desc" class="text-xs text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-center gap-2.5">
+        <button onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white">Batal</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-30 bg-slate-900/50 hidden lg:hidden"></div>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 text-slate-200 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 shadow-xl">
+    <!-- Brand -->
+    <div class="px-5 py-5 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+          <i class="fa-solid fa-list-check text-white text-sm"></i>
+        </div>
+        <div>
+          <div class="font-bold text-white text-sm tracking-tight leading-tight">AP Tracker</div>
+          <div class="text-[11px] text-slate-400">DLP • KLIKDLP • ITD Audit</div>
+        </div>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Role Switcher (Active User) -->
+    <div class="px-4 pt-4 pb-2">
+      <label for="role-select" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Peran / User Aktif (Audit Trail)</label>
+      <div class="relative">
+        <i class="fa-solid fa-user-shield text-blue-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <select id="role-select" onchange="changeActiveRole(this.value)" class="w-full pl-8 pr-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-white focus:outline-none focus:border-blue-500 cursor-pointer">
+          <option value="Auditor (ITD)">Auditor (ITD)</option>
+          <option value="Admin DLP">Admin DLP</option>
+          <option value="Admin KLIKDLP">Admin KLIKDLP</option>
+          <option value="Manager">Manager</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
+      <div class="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Menu Utama</div>
+
+      <button data-tab="overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-blue-600 text-white shadow-sm">
+        <i class="fa-solid fa-chart-pie w-4 text-center"></i>
+        <span>Dashboard Overview</span>
+      </button>
+
+      <button data-tab="upload" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <i class="fa-solid fa-cloud-arrow-up w-4 text-center"></i>
+        <span>Upload Notulensi</span>
+      </button>
+
+      <button data-tab="audit" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <i class="fa-solid fa-folder-open w-4 text-center"></i>
+        <span>ITD Audit &amp; Input AP</span>
+      </button>
+
+      <button data-tab="master" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <i class="fa-solid fa-table-list w-4 text-center"></i>
+        <span class="flex-1 text-left">Master Listing AP</span>
+        <span id="sidebar-ap-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+      </button>
+
+      <button data-tab="trail" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
+        <span class="flex-1 text-left">Audit Trail</span>
+        <span id="sidebar-trail-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0</span>
+      </button>
+    </nav>
+
+    <!-- Database & Backup Utilities -->
+    <div class="p-4 border-t border-slate-800 space-y-2">
+      <div class="bg-slate-800/80 rounded-xl p-3 text-xs border border-slate-700/70">
+        <div class="flex items-center justify-between mb-1">
+          <span class="flex items-center gap-1.5 text-slate-200 font-semibold">
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="db-status-label">IndexedDB Aktif</span>
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-snug">Data &amp; file audit tersimpan lokal di browser. Gunakan Backup JSON untuk berbagi/arsip tim.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="exportBackupJSON()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i class="fa-solid fa-download text-blue-400"></i> Backup
+        </button>
+        <button onclick="document.getElementById('restore-json-input').click()" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i class="fa-solid fa-upload text-emerald-400"></i> Restore
+        </button>
+      </div>
+      <button onclick="promptResetDemo()" class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+        <i class="fa-solid fa-rotate-left"></i> Reset Data Contoh
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT WRAPPER -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="min-w-0">
+          <h1 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Dashboard Overview</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500 truncate">Ringkasan eksekutif Tracking Activity Plan DLP, KLIKDLP &amp; ITD Audit</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
+          <i class="fa-regular fa-calendar text-slate-400"></i>
+          <span id="current-date-label"></span>
+        </span>
+        <button onclick="exportBackupJSON()" class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 transition" title="Export Backup JSON">
+          <i class="fa-solid fa-file-export"></i>
+          <span class="hidden xl:inline">Backup JSON</span>
+        </button>
+        <button onclick="switchTab('upload')" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden sm:inline">Upload Notulen</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+      <!-- ===================================== -->
+      <!-- TAB 1: DASHBOARD OVERVIEW             -->
+      <!-- ===================================== -->
+      <section id="tab-overview" class="tab-panel space-y-6">
+        <!-- Quick Global Filter Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="ov-search" oninput="renderOverview()" type="text" placeholder="Cari cepat uraian AP, PIC, ID, atau dokumen..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500 mr-1"><i class="fa-solid fa-filter text-blue-600 mr-1"></i>Sumber:</span>
+            <select id="ov-filter-source" onchange="renderOverview()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Semua">Semua Sumber</option>
+              <option value="DLP">DLP</option>
+              <option value="KLIKDLP">KLIKDLP</option>
+              <option value="ITD Audit">ITD Audit</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 6 KPI Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          <!-- Total AP -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Total AP</span>
+              <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center"><i class="fa-solid fa-layer-group text-xs"></i></span>
+            </div>
+            <div id="kpi-total" class="text-3xl font-extrabold text-slate-900">0</div>
+            <div class="text-[11px] text-slate-500 mt-1">Total terdaftar</div>
+          </div>
+
+          <!-- Done -->
+          <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">Done</span>
+              <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-circle-check text-xs"></i></span>
+            </div>
+            <div id="kpi-done" class="text-3xl font-extrabold text-emerald-600">0</div>
+            <div id="kpi-done-pct" class="text-[11px] text-emerald-700 font-medium mt-1">0% selesai</div>
+          </div>
+
+          <!-- Overdue -->
+          <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-rose-700 uppercase tracking-wide">Overdue</span>
+              <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-triangle-exclamation text-xs"></i></span>
+            </div>
+            <div id="kpi-overdue" class="text-3xl font-extrabold text-rose-600">0</div>
+            <div class="text-[11px] text-rose-700 font-medium mt-1">Otomatis lewat tanggal</div>
+          </div>
+
+          <!-- Open -->
+          <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-blue-700 uppercase tracking-wide">Open</span>
+              <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa-solid fa-spinner text-xs"></i></span>
+            </div>
+            <div id="kpi-open" class="text-3xl font-extrabold text-blue-600">0</div>
+            <div class="text-[11px] text-blue-700 font-medium mt-1">Berjalan normal</div>
+          </div>
+
+          <!-- Hold -->
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Hold</span>
+              <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-circle-pause text-xs"></i></span>
+            </div>
+            <div id="kpi-hold" class="text-3xl font-extrabold text-amber-600">0</div>
+            <div class="text-[11px] text-amber-700 font-medium mt-1">Ditunda sementara</div>
+          </div>
+
+          <!-- Void -->
+          <div class="bg-white rounded-2xl border border-slate-300 p-4 shadow-sm hover:shadow-md transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-slate-600 uppercase tracking-wide">Void</span>
+              <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-ban text-xs"></i></span>
+            </div>
+            <div id="kpi-void" class="text-3xl font-extrabold text-slate-700">0</div>
+            <div class="text-[11px] text-slate-500 font-medium mt-1">Dibatalkan</div>
+          </div>
+        </div>
+
+        <!-- 2 Interactive Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Doughnut Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Proporsi Status Activity Plan</h2>
+                <p class="text-xs text-slate-500">Distribusi Done, Overdue, Open, Hold, dan Void</p>
+              </div>
+              <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Doughnut</span>
+            </div>
+            <div class="relative h-64 flex items-center justify-center">
+              <canvas id="statusDoughnutChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Stacked Bar Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Jumlah AP per Sumber &amp; Status</h2>
+                <p class="text-xs text-slate-500">Stacked breakdown DLP, KLIKDLP, dan ITD Audit</p>
+              </div>
+              <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Stacked Bar</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="sourceStackedBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Priority Alert Table: Overdue & Due Soon (H-7) -->
+        <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                <i class="fa-solid fa-bell text-sm"></i>
+              </span>
+              <div>
+                <h2 class="text-sm font-bold text-rose-900">Peringatan Prioritas — AP Overdue &amp; Segera Jatuh Tempo (H-7)</h2>
+                <p class="text-xs text-rose-700">Item berstatus Overdue atau jatuh tempo dalam 7 hari ke depan yang perlu tindakan cepat</p>
+              </div>
+            </div>
+            <button onclick="goToMasterOverdue()" class="text-xs font-semibold text-rose-700 hover:text-rose-900 underline">
+              Lihat semua di Master Listing →
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">ID AP</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Sumber</th>
+                  <th class="px-4 py-3 font-semibold min-w-[220px]">Uraian Activity Plan</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">PIC</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Due Date</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Status</th>
+                  <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Aksi Cepat</th>
+                </tr>
+              </thead>
+              <tbody id="alert-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 2: UPLOAD & AUTO-LIST NOTULENSI   -->
+      <!-- ===================================== -->
+      <section id="tab-upload" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Upload & Paste Area -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Upload &amp; Auto-List Notulensi (DLP / KLIKDLP)</h2>
+                <p class="text-xs text-slate-500">Pilih file CSV/TXT/DOCX/PDF atau tempel teks notulen untuk diekstrak ke tabel preview</p>
+              </div>
+              <button onclick="loadSampleNotulen()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                Muat Contoh Notulen
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kategori Sumber Notulen</label>
+                <select id="notulen-source" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="DLP">DLP</option>
+                  <option value="KLIKDLP">KLIKDLP</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Rapat</label>
+                <input id="notulen-date" type="date" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+
+            <!-- Drag & Drop Zone -->
+            <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 transition cursor-pointer">
+              <input id="notulen-file-input" type="file" accept=".csv,.txt,.pdf,.doc,.docx" class="hidden" />
+              <div class="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-2.5">
+                <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Tarik &amp; lepas file notulen di sini, atau klik untuk memilih</p>
+              <p class="text-xs text-slate-500 mt-1"><strong>.CSV / .TXT</strong> di-parse otomatis (koma, titik koma, atau tab) • <strong>.PDF / .DOCX</strong> simulasi ekstraksi cerdas</p>
+              <p id="selected-file-badge" class="mt-2.5 hidden inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full"></p>
+            </div>
+
+            <!-- Manual Paste Text Option -->
+            <div class="border-t border-slate-200 pt-4 space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">Atau Tempel Teks Notulen Manual (Auto-Split per Baris)</label>
+              <textarea id="paste-notulen-text" rows="3" placeholder="Contoh (pisahkan dengan koma, titik koma, atau tab):&#10;Revisi SOP mutasi barang antar cabang; SOP Dept Head; 2027-01-31&#10;Pasang tambahan kamera CCTV loading dock, Admin CCTV, 2026-12-28" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+              <div class="flex justify-end">
+                <button onclick="parsePastedText()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg transition">
+                  <i class="fa-solid fa-bolt"></i> Ekstrak ke Tabel Preview
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Archive List -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+            <h2 class="text-sm font-bold text-slate-900 mb-1">Arsip Notulen</h2>
+            <p class="text-xs text-slate-500 mb-4">Riwayat file DLP &amp; KLIKDLP yang sudah masuk listing</p>
+            <div id="notulen-archive-list" class="space-y-2.5 overflow-y-auto max-h-96 flex-1 pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Editable Preview & Validation Table -->
+        <div id="preview-container" class="hidden bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 bg-blue-50/70 border-b border-blue-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-blue-950">Tabel Preview &amp; Validasi Sebelum Simpan</h3>
+              <p class="text-xs text-blue-800">Ubah Uraian AP, PIC, Due Date, tambah baris manual, atau hapus sebelum disimpan ke Master Listing</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="addPreviewRow()" class="px-3 py-2 rounded-lg text-xs font-semibold text-blue-700 bg-white border border-blue-300 hover:bg-blue-50 transition">
+                <i class="fa-solid fa-plus mr-1"></i> Tambah Baris
+              </button>
+              <button onclick="clearPreview()" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 transition">
+                Batal
+              </button>
+              <button onclick="commitPreviewToMaster()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition">
+                <i class="fa-solid fa-floppy-disk"></i> Simpan ke Master Listing
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="px-4 py-3 font-semibold">#</th>
+                  <th class="px-4 py-3 font-semibold min-w-[260px]">Uraian Activity Plan</th>
+                  <th class="px-4 py-3 font-semibold">PIC</th>
+                  <th class="px-4 py-3 font-semibold">Due Date</th>
+                  <th class="px-4 py-3 font-semibold">Status Awal</th>
+                  <th class="px-4 py-3 font-semibold text-center">Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="preview-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 3: REPOSITORY & INPUT ITD AUDIT   -->
+      <!-- ===================================== -->
+      <section id="tab-audit" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Form Upload File ITD Audit (Real Blob/Base64 in IndexedDB) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i class="fa-solid fa-file-shield"></i></span>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Manajemen File ITD Audit (IndexedDB)</h2>
+                <p class="text-xs text-slate-500">Simpan file LHA, Kertas Kerja, atau Evidence secara nyata (disarankan &le; 10 MB)</p>
+              </div>
+            </div>
+
+            <form id="audit-doc-form" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Kode / Nomor Audit</label>
+                  <input id="doc-number" required type="text" placeholder="Contoh: ITD/2026/KGW21-01" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori / Jenis</label>
+                  <select id="doc-type" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="LHA">LHA (Laporan Hasil Audit)</option>
+                    <option value="Kertas Kerja">Kertas Kerja</option>
+                    <option value="Evidence">Evidence / Bukti</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Dokumen Audit</label>
+                  <input id="doc-title" required type="text" placeholder="Contoh: Stock Opname AHM Oli, Ban & Part Semarang" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Periode</label>
+                  <input id="doc-period" required type="text" placeholder="Q4 2026" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Upload File (PDF / DOCX / XLSX / JPG / PNG)</label>
+                <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xlsx,.csv,.jpg,.jpeg,.png" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl bg-slate-50 p-1" />
+              </div>
+              <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2.5 rounded-xl shadow-sm transition">
+                <i class="fa-solid fa-folder-plus"></i> Simpan File ke Repository ITD Audit
+              </button>
+            </form>
+          </div>
+
+          <!-- Form Input AP ITD Audit -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-file-circle-plus"></i></span>
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Input AP dari Hasil ITD Audit</h2>
+                  <p class="text-xs text-slate-500">Terhubung langsung ke Kode File di Repository</p>
+                </div>
+              </div>
+              <label class="cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition">
+                <i class="fa-solid fa-file-csv"></i> Bulk CSV
+                <input id="audit-bulk-csv" type="file" accept=".csv" class="hidden" onchange="handleAuditBulkCSV(event)" />
+              </label>
+            </div>
+
+            <form id="audit-ap-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Referensi File ITD Audit</label>
+                <select id="ap-audit-ref" required class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Uraian Activity Plan / Rekomendasi</label>
+                <textarea id="ap-audit-desc" required rows="2" placeholder="Tulis tindak lanjut rekomendasi hasil audit..." class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">PIC / Unit</label>
+                  <input id="ap-audit-pic" required type="text" placeholder="Part & Oli Acct" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Due Date</label>
+                  <input id="ap-audit-due" required type="date" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Status Awal</label>
+                  <select id="ap-audit-status" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="Open">Open</option>
+                    <option value="Hold">Hold</option>
+                    <option value="Done">Done</option>
+                    <option value="Void">Void</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Catatan</label>
+                <input id="ap-audit-note" type="text" placeholder="Opsional: referensi halaman temuan / link bukti" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2.5 rounded-xl shadow-sm transition">
+                <i class="fa-solid fa-paper-plane"></i> Tambahkan ke Master Listing AP
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Repository Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Arsip Repository File ITD Audit</h3>
+              <p class="text-xs text-slate-500">File yang diunggah dapat diunduh kembali langsung dari browser</p>
+            </div>
+            <span id="audit-doc-count" class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">0 file</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Kode Audit</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Jenis</th>
+                  <th class="px-4 py-3 font-semibold min-w-[200px]">Judul Dokumen</th>
+                  <th class="px-4 py-3 font-semibold">Nama File &amp; Ukuran</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Tgl Upload</th>
+                  <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="audit-doc-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 4: MASTER LISTING ACTIVITY PLAN   -->
+      <!-- ===================================== -->
+      <section id="tab-master" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="master-search" oninput="renderMasterTable()" type="text" placeholder="Cari ID AP, uraian, PIC, atau referensi..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="master-filter-source" onchange="renderMasterTable()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="Semua">Semua Sumber</option>
+                <option value="DLP">DLP</option>
+                <option value="KLIKDLP">KLIKDLP</option>
+                <option value="ITD Audit">ITD Audit</option>
+              </select>
+              <select id="master-filter-status" onchange="renderMasterTable()" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="Semua">Semua Status</option>
+                <option value="Overdue">Overdue</option>
+                <option value="Open">Open</option>
+                <option value="Done">Done</option>
+                <option value="Hold">Hold</option>
+                <option value="Void">Void</option>
+              </select>
+              <button onclick="exportMasterCSV()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-sm transition">
+                <i class="fa-solid fa-file-csv"></i> Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">ID AP</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Sumber</th>
+                  <th class="px-4 py-3 font-semibold">Referensi Dokumen</th>
+                  <th class="px-4 py-3 font-semibold min-w-[240px]">Uraian Activity Plan</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">PIC</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Due Date</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Status Efektif</th>
+                  <th class="px-4 py-3 font-semibold min-w-[160px]">Keterangan / Update</th>
+                  <th class="px-4 py-3 font-semibold text-center whitespace-nowrap">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="master-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Menampilkan <strong id="master-shown-count" class="text-slate-800">0</strong> dari <strong id="master-total-count" class="text-slate-800">0</strong> Activity Plan</span>
+            <span>Status <strong>Overdue</strong> dihitung otomatis jika melewati Due Date &amp; belum Done/Void/Hold</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================== -->
+      <!-- TAB 5: AUDIT TRAIL / LOG PERUBAHAN    -->
+      <!-- ===================================== -->
+      <section id="tab-trail" class="tab-panel hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Audit Trail — Riwayat Perubahan Sistem</h2>
+              <p class="text-xs text-slate-500">Mencatat seluruh penambahan, perubahan status, pengeditan, dan penghapusan beserta peran pengguna</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="trail-search" oninput="renderTrailTable()" type="text" placeholder="Cari ID AP, aksi, atau user..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Waktu</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Pengguna / Role</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Aksi</th>
+                  <th class="px-4 py-3 font-semibold whitespace-nowrap">Ref ID</th>
+                  <th class="px-4 py-3 font-semibold min-w-[260px]">Detail Perubahan</th>
+                </tr>
+              </thead>
+              <tbody id="trail-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    // =========================================================================
+    // 1. INDEXEDDB WRAPPER (Fallback ke localStorage jika IndexedDB diblokir)
+    // =========================================================================
+    const DB_NAME = 'APTrackerDB_v2';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'appState';
+    const FALLBACK_KEY = 'ap_tracker_v2_fallback';
+
+    let dbInstance = null;
+    let usingIndexedDB = false;
+
+    function openDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) {
+          resolve(null);
+          return;
+        }
+        try {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = (e) => {
+            dbInstance = e.target.result;
+            usingIndexedDB = true;
+            resolve(dbInstance);
+          };
+          req.onerror = () => resolve(null);
+        } catch (err) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function loadPersistedState() {
+      if (dbInstance) {
+        return new Promise((resolve) => {
+          try {
+            const tx = dbInstance.transaction(STORE_NAME, 'readonly');
+            const store = tx.objectStore(STORE_NAME);
+            const req = store.get('main');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+      try {
+        const raw = localStorage.getItem(FALLBACK_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function savePersistedState(data) {
+      if (dbInstance) {
+        return new Promise((resolve) => {
+          try {
+            const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).put(data, 'main');
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+      try {
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
+      } catch (e) {
+        console.warn('Storage penuh:', e);
+      }
+    }
+
+    // =========================================================================
+    // 2. SEED DATA REALISTIS
+    // =========================================================================
+    function buildDefaultState() {
+      return {
+        activeRole: 'Auditor (ITD)',
+        activityPlans: [
+          {
+            id: 'AP-ITD-001',
+            source: 'ITD Audit',
+            ref: 'ITD/2026/KGW21-SO',
+            desc: 'Penggantian gembok gudang AHM Oli & Ban sesuai standar 2 gembok dan dual custody SOP',
+            pic: 'Ekspedisi SPV / ADH',
+            dueDate: '2026-10-02',
+            status: 'Done',
+            note: 'Selesai 02 Okt 2026 — bukti foto terverifikasi'
+          },
+          {
+            id: 'AP-ITD-002',
+            source: 'ITD Audit',
+            ref: 'ITD/2026/KGW21-SO',
+            desc: 'Koordinasi pengadaan seragam kerja Picker, Packer, dan Penalian dengan GA',
+            pic: 'Oli Part & Eks Sub Div Head',
+            dueDate: '2026-10-05',
+            status: 'Done',
+            note: 'Selesai 05 Okt 2026 — disetujui GA'
+          },
+          {
+            id: 'AP-ITD-003',
+            source: 'ITD Audit',
+            ref: 'ITD/2026/KGW21-SO',
+            desc: 'Penyelesaian selisih stok minus AHM Oli 1.891 botol (Rp 48.951.870) & validasi migrasi sistem 2021',
+            pic: 'Dept Head Part Acct',
+            dueDate: '2026-12-15',
+            status: 'Open',
+            note: 'Akan otomatis Overdue jika melewati due date; sedang rekonsiliasi IT'
+          },
+          {
+            id: 'AP-ITD-004',
+            source: 'ITD Audit',
+            ref: 'ITD/2026/KGW21-SO',
+            desc: 'Penyusunan SOP mutasi barang antar cabang beserta standar leadtime kirim & terima',
+            pic: 'SOP Dept Head',
+            dueDate: '2027-01-31',
+            status: 'Hold',
+            note: 'Menunggu review akhir Area Manager Part'
+          },
+          {
+            id: 'AP-ITD-005',
+            source: 'ITD Audit',
+            ref: 'ITD/2026/DLP-CCTV',
+            desc: 'Pembaruan SOP pengelolaan CCTV & penetapan penanggung jawab monitoring berkala',
+            pic: 'Oli Part & Eks Sub Div Head',
+            dueDate: '2026-12-27',
+            status: 'Open',
+            note: 'Segera jatuh tempo (H-7)'
+          },
+          {
+            id: 'AP-DLP-001',
+            source: 'DLP',
+            ref: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx',
+            desc: 'Penataan ulang layout gudang AHM Oli & pemisahan area transit barang retur toko',
+            pic: 'Koordinator Gudang Oli',
+            dueDate: '2026-11-30',
+            status: 'Open',
+            note: 'Kapasitas rak masih dalam penyesuaian'
+          },
+          {
+            id: 'AP-DLP-002',
+            source: 'DLP',
+            ref: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx',
+            desc: 'Sosialisasi ulang ketentuan akses area gudang (wajib form izin Manager) ke tim Sales & KDH',
+            pic: 'Ekspedisi Supervisor',
+            dueDate: '2026-12-20',
+            status: 'Done',
+            note: 'Briefing sudah terlaksana'
+          },
+          {
+            id: 'AP-KLIK-001',
+            source: 'KLIKDLP',
+            ref: 'Notulensi KLIKDLP Sprint 12.pdf',
+            desc: 'Integrasi notifikasi keterlambatan input DO principal (Screen 503 vs 504) di dashboard',
+            pic: 'IT Div Head',
+            dueDate: '2026-12-26',
+            status: 'Open',
+            note: 'Tahap UAT — segera jatuh tempo'
+          },
+          {
+            id: 'AP-KLIK-002',
+            source: 'KLIKDLP',
+            ref: 'Notulensi KLIKDLP Sprint 10.pdf',
+            desc: 'Pembuatan form cetak serah terima fisik manual pengiriman lokal Express',
+            pic: 'Oli Part & Eks Sub Div Head',
+            dueDate: '2026-11-15',
+            status: 'Void',
+            note: 'Dibatalkan karena sudah menggunakan scan barcode sistem'
+          }
+        ],
+        notulenArchives: [
+          { fileName: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx', source: 'DLP', date: '2026-12-14', count: 2 },
+          { fileName: 'Notulensi KLIKDLP Sprint 12.pdf', source: 'KLIKDLP', date: '2026-12-08', count: 1 },
+          { fileName: 'Notulensi KLIKDLP Sprint 10.pdf', source: 'KLIKDLP', date: '2026-11-10', count: 1 }
+        ],
+        auditDocs: [
+          {
+            id: 'DOC-001',
+            number: 'ITD/2026/KGW21-SO',
+            type: 'LHA',
+            period: 'Q4 2026',
+            title: 'Laporan Stock Opname & Review Pengendalian AHM Semarang (KGW21)',
+            fileName: 'ITD - KGW21 AHM SEMARANG (STOCK OPNAME).docx',
+            fileSize: 'Seed Metadata',
+            mimeType: '',
+            dataUrl: '',
+            uploadDate: '2026-12-01'
+          },
+          {
+            id: 'DOC-002',
+            number: 'ITD/2026/DLP-CCTV',
+            type: 'Kertas Kerja',
+            period: 'Q3 2026',
+            title: 'Audit Keamanan Fisik Gudang & Pengelolaan Rekaman CCTV DLP',
+            fileName: 'KK_CCTV_Keamanan_Gudang_2026.pdf',
+            fileSize: 'Seed Metadata',
+            mimeType: '',
+            dataUrl: '',
+            uploadDate: '2026-09-22'
+          }
+        ],
+        auditTrail: [
+          { time: '2026-12-22 09:00', role: 'Auditor (ITD)', action: 'INIT', refId: 'SYSTEM', detail: 'Inisialisasi data awal DLP, KLIKDLP & ITD Audit (KGW21 Semarang).' },
+          { time: '2026-10-05 16:20', role: 'Manager', action: 'STATUS', refId: 'AP-ITD-002', detail: 'Mengubah status Open → Done (pengadaan seragam disetujui GA).' },
+          { time: '2026-10-02 14:10', role: 'Admin DLP', action: 'STATUS', refId: 'AP-ITD-001', detail: 'Mengubah status Open → Done (2 gembok & dual custody diterapkan).' }
+        ]
+      };
+    }
+
+    let state = buildDefaultState();
+    let previewItems = [];
+    let currentPreviewFile = '';
+    let statusDoughnutChart = null;
+    let sourceStackedChart = null;
+    let pendingConfirmAction = null;
+
+    // =========================================================================
+    // 3. CORE LOGIC: AUTO-OVERDUE, AUDIT TRAIL & HELPERS
+    // =========================================================================
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getEffectiveStatus(ap) {
+      if (['Done', 'Void', 'Hold'].includes(ap.status)) return ap.status;
+      if (ap.dueDate && ap.dueDate < getTodayISO()) return 'Overdue';
+      return 'Open';
+    }
+
+    function daysUntilDue(dueDateStr) {
+      if (!dueDateStr) return 999;
+      const today = new Date(getTodayISO() + 'T00:00:00');
+      const due = new Date(dueDateStr + 'T00:00:00');
+      return Math.round((due - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function addTrail(action, refId, detail) {
+      const now = new Date();
+      const stamp = `${getTodayISO()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.auditTrail.unshift({
+        time: stamp,
+        role: state.activeRole || 'Auditor (ITD)',
+        action,
+        refId,
+        detail
+      });
+    }
+
+    async function persist() {
+      await savePersistedState(state);
+      updateSidebarCounts();
+    }
+
+    function updateSidebarCounts() {
+      document.getElementById('sidebar-ap-count').textContent = state.activityPlans.length;
+      document.getElementById('sidebar-trail-count').textContent = state.auditTrail.length;
+    }
+
+    function changeActiveRole(newRole) {
+      state.activeRole = newRole;
+      persist();
+      showToast(`Peran aktif diubah menjadi: ${newRole}`, 'info');
+    }
+
+    function generateApId(source) {
+      const prefix = source === 'DLP' ? 'AP-DLP' : source === 'KLIKDLP' ? 'AP-KLIK' : 'AP-ITD';
+      const nums = state.activityPlans
+        .filter(a => a.id.startsWith(prefix))
+        .map(a => parseInt(a.id.split('-').pop(), 10) || 0);
+      const maxNum = nums.length ? Math.max(...nums) : 0;
+      return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function getSourceBadge(source) {
+      if (source === 'DLP') return 'bg-blue-50 text-blue-700 border-blue-200';
+      if (source === 'KLIKDLP') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      return 'bg-purple-50 text-purple-700 border-purple-200';
+    }
+
+    function getStatusBadgeClass(status) {
+      if (status === 'Done') return 'bg-emerald-50 text-emerald-700 border-emerald-300';
+      if (status === 'Overdue') return 'bg-rose-50 text-rose-700 border-rose-300';
+      if (status === 'Open') return 'bg-blue-50 text-blue-700 border-blue-300';
+      if (status === 'Hold') return 'bg-amber-50 text-amber-700 border-amber-300';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      document.getElementById('toast-msg').textContent = msg;
+      icon.className = type === 'success'
+        ? 'fa-solid fa-circle-check text-emerald-400'
+        : type === 'error'
+          ? 'fa-solid fa-circle-exclamation text-rose-400'
+          : 'fa-solid fa-circle-info text-blue-400';
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function openConfirm(title, desc, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      pendingConfirmAction = onConfirm;
+      openModal('confirm-modal');
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION
+    // =========================================================================
+    const TAB_META = {
+      overview: { title: 'Dashboard Overview', subtitle: 'Ringkasan eksekutif Tracking Activity Plan DLP, KLIKDLP & ITD Audit' },
+      upload:   { title: 'Upload & Auto-List Notulensi', subtitle: 'Ekstrak poin notulen DLP/KLIKDLP otomatis ke Master Listing AP' },
+      audit:    { title: 'Repository & Input ITD Audit', subtitle: 'Penyimpanan file LHA/Kertas Kerja/Evidence & input AP terintegrasi' },
+      master:   { title: 'Master Listing Activity Plan', subtitle: 'Tabel terpadu dengan auto-Overdue, inline status & export CSV' },
+      trail:    { title: 'Audit Trail', subtitle: 'Riwayat kronologis setiap perubahan data dan status' }
+    };
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.className = btn.dataset.tab === tabId
+          ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-blue-600 text-white shadow-sm'
+          : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-slate-300 hover:bg-slate-800 hover:text-white';
+      });
+
+      document.getElementById('page-title').textContent = TAB_META[tabId].title;
+      document.getElementById('page-subtitle').textContent = TAB_META[tabId].subtitle;
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      }
+
+      if (tabId === 'overview') renderOverview();
+      if (tabId === 'upload') renderNotulenArchives();
+      if (tabId === 'audit') renderAuditSection();
+      if (tabId === 'master') renderMasterTable();
+      if (tabId === 'trail') renderTrailTable();
+    }
+
+    function toggleMobileSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+
+    function goToMasterOverdue() {
+      document.getElementById('master-filter-status').value = 'Overdue';
+      document.getElementById('master-filter-source').value = 'Semua';
+      switchTab('master');
+    }
+
+    // =========================================================================
+    // 5. TAB 1: DASHBOARD OVERVIEW & CHARTS
+    // =========================================================================
+    function renderOverview() {
+      const srcFilter = document.getElementById('ov-filter-source').value;
+      const q = document.getElementById('ov-search').value.trim().toLowerCase();
+
+      const filtered = state.activityPlans.filter(ap => {
+        const matchSrc = srcFilter === 'Semua' || ap.source === srcFilter;
+        const matchQ = !q ||
+          ap.id.toLowerCase().includes(q) ||
+          ap.desc.toLowerCase().includes(q) ||
+          ap.pic.toLowerCase().includes(q) ||
+          (ap.ref || '').toLowerCase().includes(q);
+        return matchSrc && matchQ;
+      });
+
+      const counts = { Done: 0, Overdue: 0, Open: 0, Hold: 0, Void: 0 };
+      filtered.forEach(ap => {
+        counts[getEffectiveStatus(ap)]++;
+      });
+
+      const total = filtered.length;
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-done').textContent = counts.Done;
+      document.getElementById('kpi-overdue').textContent = counts.Overdue;
+      document.getElementById('kpi-open').textContent = counts.Open;
+      document.getElementById('kpi-hold').textContent = counts.Hold;
+      document.getElementById('kpi-void').textContent = counts.Void;
+      document.getElementById('kpi-done-pct').textContent = `${total ? Math.round((counts.Done / total) * 100) : 0}% selesai`;
+
+      // Doughnut Chart
+      const ctxD = document.getElementById('statusDoughnutChart').getContext('2d');
+      if (statusDoughnutChart) statusDoughnutChart.destroy();
+      statusDoughnutChart = new Chart(ctxD, {
+        type: 'doughnut',
+        data: {
+          labels: ['Done', 'Overdue', 'Open', 'Hold', 'Void'],
+          datasets: [{
+            data: [counts.Done, counts.Overdue, counts.Open, counts.Hold, counts.Void],
+            backgroundColor: ['#10b981', '#f43f5e', '#3b82f6', '#f59e0b', '#64748b'],
+            borderWidth: 2,
+            borderColor: '#ffffff',
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { family: 'Inter', size: 11 } } }
+          }
+        }
+      });
+
+      // Stacked Bar Chart by Source
+      const sources = ['DLP', 'KLIKDLP', 'ITD Audit'];
+      const statuses = ['Done', 'Overdue', 'Open', 'Hold', 'Void'];
+      const colors = { Done: '#10b981', Overdue: '#f43f5e', Open: '#3b82f6', Hold: '#f59e0b', Void: '#64748b' };
+
+      const datasets = statuses.map(st => ({
+        label: st,
+        backgroundColor: colors[st],
+        borderRadius: 4,
+        data: sources.map(src =>
+          state.activityPlans.filter(ap =>
+            ap.source === src &&
+            getEffectiveStatus(ap) === st &&
+            (!q || ap.desc.toLowerCase().includes(q) || ap.pic.toLowerCase().includes(q) || ap.id.toLowerCase().includes(q))
+          ).length
+        )
+      }));
+
+      const ctxB = document.getElementById('sourceStackedBarChart').getContext('2d');
+      if (sourceStackedChart) sourceStackedChart.destroy();
+      sourceStackedChart = new Chart(ctxB, {
+        type: 'bar',
+        data: { labels: sources, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { family: 'Inter', size: 11 } } }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Inter', weight: '600' } } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#f1f5f9' } }
+          }
+        }
+      });
+
+      // Priority Alert Table: Overdue OR Due within H-7
+      const alerts = filtered.filter(ap => {
+        const eff = getEffectiveStatus(ap);
+        if (eff === 'Overdue') return true;
+        if (eff === 'Open') {
+          const diff = daysUntilDue(ap.dueDate);
+          return diff >= 0 && diff <= 7;
+        }
+        return false;
+      }).sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+      const tbody = document.getElementById('alert-table-body');
+      if (alerts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-emerald-700 bg-emerald-50/40"><i class="fa-solid fa-circle-check mr-1.5"></i>Semua Activity Plan aman! Tidak ada yang Overdue atau H-7.</td></tr>`;
+      } else {
+        tbody.innerHTML = alerts.map(ap => {
+          const eff = getEffectiveStatus(ap);
+          const diff = daysUntilDue(ap.dueDate);
+          const badgeNote = eff === 'Overdue'
+            ? `<span class="text-[10px] font-bold text-rose-600 block">Terlambat ${Math.abs(diff)} hari</span>`
+            : `<span class="text-[10px] font-bold text-amber-600 block">H-${diff} hari lagi</span>`;
+          return `
+            <tr class="hover:bg-rose-50/30 transition">
+              <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(ap.id)}</td>
+              <td class="px-4 py-3 whitespace-nowrap"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getSourceBadge(ap.source)}">${escapeHtml(ap.source)}</span></td>
+              <td class="px-4 py-3 text-xs text-slate-800 font-medium">${escapeHtml(ap.desc)}</td>
+              <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(ap.pic)}</td>
+              <td class="px-4 py-3 text-xs font-mono whitespace-nowrap ${eff === 'Overdue' ? 'text-rose-600 font-bold' : 'text-amber-700 font-semibold'}">${escapeHtml(ap.dueDate)}${badgeNote}</td>
+              <td class="px-4 py-3 whitespace-nowrap"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getStatusBadgeClass(eff)}">${eff}</span></td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <button onclick="quickMarkDone('${ap.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">
+                  <i class="fa-solid fa-check"></i> Tandai Done
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    async function quickMarkDone(id) {
+      const target = state.activityPlans.find(a => a.id === id);
+      if (!target) return;
+      const prev = getEffectiveStatus(target);
+      target.status = 'Done';
+      target.note = target.note ? `${target.note} | Selesai via Dashboard` : 'Selesai via Dashboard';
+      addTrail('STATUS', id, `Status diubah cepat ${prev} → Done.`);
+      await persist();
+      renderOverview();
+      showToast(`${id} ditandai Done.`);
+    }
+
+    // =========================================================================
+    // 6. TAB 2: UPLOAD & AUTO-LIST NOTULENSI
+    // =========================================================================
+    function initUploadEvents() {
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('notulen-file-input');
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+        if (e.dataTransfer.files.length) handleNotulenFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleNotulenFile(e.target.files[0]);
+      });
+    }
+
+    function handleNotulenFile(file) {
+      currentPreviewFile = file.name;
+      const badge = document.getElementById('selected-file-badge');
+      badge.innerHTML = `<i class="fa-solid fa-file-lines"></i> ${escapeHtml(file.name)}`;
+      badge.classList.remove('hidden');
+
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'csv' || ext === 'txt') {
+        const reader = new FileReader();
+        reader.onload = (e) => parseRawLines(e.target.result);
+        reader.readAsText(file);
+      } else {
+        previewItems = [
+          { desc: `[Ekstraksi ${file.name}] Finalisasi jadwal refreshment training SOP gudang AHM`, pic: 'L&D / HRD SPV', dueDate: '2027-01-31', status: 'Open' },
+          { desc: `[Ekstraksi ${file.name}] Verifikasi kepatuhan dual custody kunci gudang AHM Oli & Ban`, pic: 'Ekspedisi Supervisor', dueDate: '2026-12-29', status: 'Open' },
+          { desc: `[Ekstraksi ${file.name}] Pemisahan area fisik barang retur toko sebelum diinput ke sistem`, pic: 'Koordinator Gudang', dueDate: '2027-01-15', status: 'Hold' }
+        ];
+        renderPreviewTable();
+        showToast(`Simulasi ekstraksi PDF/DOCX selesai (${previewItems.length} baris).`, 'info');
+      }
+    }
+
+    function parseRawLines(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      lines.forEach((line, idx) => {
+        if (idx === 0 && line.toLowerCase().includes('uraian') && line.toLowerCase().includes('pic')) return;
+        // Auto-detect delimiter: tab, semicolon, or comma
+        const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+        const parts = line.split(delim).map(p => p.trim().replace(/^"|"$/g, ''));
+        if (!parts[0]) return;
+        parsed.push({
+          desc: parts[0],
+          pic: parts[1] || 'PIC Unit',
+          dueDate: (parts[2] && /^\d{4}-\d{2}-\d{2}$/.test(parts[2])) ? parts[2] : '2027-01-15',
+          status: ['Open', 'Done', 'Hold', 'Void'].includes(parts[3]) ? parts[3] : 'Open'
+        });
+      });
+      previewItems = parsed;
+      renderPreviewTable();
+      showToast(`${previewItems.length} baris berhasil di-parse ke tabel preview.`);
+    }
+
+    function parsePastedText() {
+      const raw = document.getElementById('paste-notulen-text').value.trim();
+      if (!raw) {
+        showToast('Tempel teks notulen terlebih dahulu.', 'error');
+        return;
+      }
+      const src = document.getElementById('notulen-source').value;
+      const date = document.getElementById('notulen-date').value || getTodayISO();
+      currentPreviewFile = `Paste_Notulen_${src}_${date}.txt`;
+      parseRawLines(raw);
+    }
+
+    function loadSampleNotulen() {
+      const src = document.getElementById('notulen-source').value;
+      currentPreviewFile = `Contoh_Notulen_${src}_Des2026.docx`;
+      const badge = document.getElementById('selected-file-badge');
+      badge.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> ${currentPreviewFile}`;
+      badge.classList.remove('hidden');
+
+      previewItems = [
+        { desc: 'Penyusunan modul onboarding & ICT untuk SDM baru AHM Oli, Ban & Part', pic: 'Oli Part & Eks Sub Div Head', dueDate: '2027-01-31', status: 'Open' },
+        { desc: 'Penambahan retensi rekaman NVR CCTV gudang menjadi minimal 60 hari', pic: 'Admin CCTV / IT', dueDate: '2026-12-28', status: 'Hold' },
+        { desc: 'Rekonsiliasi transaksi mutasi barang antar cabang yang berstatus OPEN > 3 hari', pic: 'Dept Head Part Acct', dueDate: '2026-12-20', status: 'Open' }
+      ];
+      renderPreviewTable();
+      showToast('Contoh notulen berhasil dimuat ke preview.');
+    }
+
+    function addPreviewRow() {
+      previewItems.push({ desc: '', pic: 'PIC Unit', dueDate: getTodayISO(), status: 'Open' });
+      renderPreviewTable();
+    }
+
+    function renderPreviewTable() {
+      const container = document.getElementById('preview-container');
+      const tbody = document.getElementById('preview-table-body');
+      if (previewItems.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+      tbody.innerHTML = previewItems.map((item, idx) => `
+        <tr>
+          <td class="px-4 py-2.5 text-xs font-mono text-slate-500">${idx + 1}</td>
+          <td class="px-4 py-2.5"><input type="text" value="${escapeHtml(item.desc)}" onchange="previewItems[${idx}].desc=this.value" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" /></td>
+          <td class="px-4 py-2.5"><input type="text" value="${escapeHtml(item.pic)}" onchange="previewItems[${idx}].pic=this.value" class="w-36 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" /></td>
+          <td class="px-4 py-2.5"><input type="date" value="${item.dueDate}" onchange="previewItems[${idx}].dueDate=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5" /></td>
+          <td class="px-4 py-2.5">
+            <select onchange="previewItems[${idx}].status=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5">
+              <option value="Open" ${item.status === 'Open' ? 'selected' : ''}>Open</option>
+              <option value="Hold" ${item.status === 'Hold' ? 'selected' : ''}>Hold</option>
+              <option value="Done" ${item.status === 'Done' ? 'selected' : ''}>Done</option>
+              <option value="Void" ${item.status === 'Void' ? 'selected' : ''}>Void</option>
+            </select>
+          </td>
+          <td class="px-4 py-2.5 text-center">
+            <button onclick="previewItems.splice(${idx},1); renderPreviewTable();" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function clearPreview() {
+      previewItems = [];
+      currentPreviewFile = '';
+      document.getElementById('selected-file-badge').classList.add('hidden');
+      document.getElementById('notulen-file-input').value = '';
+      document.getElementById('paste-notulen-text').value = '';
+      renderPreviewTable();
+    }
+
+    async function commitPreviewToMaster() {
+      const valid = previewItems.filter(i => i.desc && i.desc.trim());
+      if (!valid.length) {
+        showToast('Tidak ada baris valid untuk disimpan.', 'error');
+        return;
+      }
+      const source = document.getElementById('notulen-source').value;
+      const date = document.getElementById('notulen-date').value || getTodayISO();
+      const refName = currentPreviewFile || `Notulen_${source}_${date}.txt`;
+
+      valid.forEach(item => {
+        const id = generateApId(source);
+        state.activityPlans.unshift({
+          id,
+          source,
+          ref: refName,
+          desc: item.desc.trim(),
+          pic: item.pic.trim() || 'PIC Unit',
+          dueDate: item.dueDate || getTodayISO(),
+          status: item.status || 'Open',
+          note: `Auto-list dari upload ${date}`
+        });
+        addTrail('CREATE', id, `Ditambahkan dari notulen ${refName} (${source}).`);
+      });
+
+      state.notulenArchives.unshift({ fileName: refName, source, date, count: valid.length });
+      await persist();
+      clearPreview();
+      renderNotulenArchives();
+      renderOverview();
+      renderMasterTable();
+      showToast(`${valid.length} Activity Plan berhasil disimpan ke Master Listing!`);
+    }
+
+    function renderNotulenArchives() {
+      const el = document.getElementById('notulen-archive-list');
+      if (!state.notulenArchives.length) {
+        el.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada arsip notulen.</p>`;
+        return;
+      }
+      el.innerHTML = state.notulenArchives.map(n => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(n.fileName)}">${escapeHtml(n.fileName)}</div>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getSourceBadge(n.source)}">${escapeHtml(n.source)}</span>
+              <span class="text-[11px] text-slate-500">${escapeHtml(n.date)}</span>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg shrink-0">${n.count} AP</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 7. TAB 3: REPOSITORY & INPUT ITD AUDIT (Real Base64 Storage in IndexedDB)
+    // =========================================================================
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
+    }
+
+    function initAuditForms() {
+      document.getElementById('audit-doc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const number = document.getElementById('doc-number').value.trim();
+        const type = document.getElementById('doc-type').value;
+        const title = document.getElementById('doc-title').value.trim();
+        const period = document.getElementById('doc-period').value.trim();
+        const fileInput = document.getElementById('doc-file');
+        const file = fileInput.files[0];
+
+        const finalizeSave = async (fileName, fileSize, mimeType, dataUrl) => {
+          const docObj = {
+            id: `DOC-${Date.now()}`,
+            number, type, period, title,
+            fileName, fileSize, mimeType, dataUrl,
+            uploadDate: getTodayISO()
+          };
+          state.auditDocs.unshift(docObj);
+          addTrail('UPLOAD', number, `Unggah file repository ITD Audit: ${fileName} (${type}).`);
+          await persist();
+          e.target.reset();
+          renderAuditSection();
+          showToast(`Dokumen ${number} berhasil disimpan ke repository.`);
+        };
+
+        if (file) {
+          if (file.size > 10 * 1024 * 1024) {
+            showToast('Ukuran file > 10 MB, disarankan menggunakan link/metadata saja.', 'error');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => finalizeSave(file.name, formatBytes(file.size), file.type, ev.target.result);
+          reader.readAsDataURL(file);
+        } else {
+          finalizeSave(`${number.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`, 'Metadata saja', '', '');
+        }
+      });
+
+      document.getElementById('audit-ap-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = generateApId('ITD Audit');
+        const newAp = {
+          id,
+          source: 'ITD Audit',
+          ref: document.getElementById('ap-audit-ref').value || 'ITD Audit',
+          desc: document.getElementById('ap-audit-desc').value.trim(),
+          pic: document.getElementById('ap-audit-pic').value.trim(),
+          dueDate: document.getElementById('ap-audit-due').value,
+          status: document.getElementById('ap-audit-status').value,
+          note: document.getElementById('ap-audit-note').value.trim() || '-'
+        };
+        state.activityPlans.unshift(newAp);
+        addTrail('CREATE', id, `Input AP ITD Audit terkait ${newAp.ref}.`);
+        await persist();
+        e.target.reset();
+        renderOverview();
+        renderMasterTable();
+        showToast(`${id} berhasil ditambahkan ke Master Listing AP.`);
+      });
+    }
+
+    function handleAuditBulkCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const lines = e.target.result.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let added = 0;
+        const defaultRef = document.getElementById('ap-audit-ref').value || file.name;
+        lines.forEach((line, idx) => {
+          if (idx === 0 && line.toLowerCase().includes('uraian')) return;
+          const delim = line.includes(';') ? ';' : ',';
+          const parts = line.split(delim).map(p => p.trim().replace(/^"|"$/g, ''));
+          if (!parts[0]) return;
+          const id = generateApId('ITD Audit');
+          state.activityPlans.unshift({
+            id,
+            source: 'ITD Audit',
+            ref: defaultRef,
+            desc: parts[0],
+            pic: parts[1] || 'PIC Unit',
+            dueDate: (parts[2] && /^\d{4}-\d{2}-\d{2}$/.test(parts[2])) ? parts[2] : '2027-01-31',
+            status: ['Open', 'Done', 'Hold', 'Void'].includes(parts[3]) ? parts[3] : 'Open',
+            note: `Bulk CSV dari ${file.name}`
+          });
+          addTrail('CREATE', id, `Bulk import CSV ITD Audit dari ${file.name}.`);
+          added++;
+        });
+        await persist();
+        renderOverview();
+        renderMasterTable();
+        event.target.value = '';
+        showToast(`${added} AP ITD Audit berhasil diimpor.`);
+      };
+      reader.readAsText(file);
+    }
+
+    function renderAuditSection() {
+      const select = document.getElementById('ap-audit-ref');
+      select.innerHTML = state.auditDocs.length
+        ? state.auditDocs.map(d => `<option value="${escapeHtml(d.number)}">${escapeHtml(d.number)} — ${escapeHtml(d.title)}</option>`).join('')
+        : `<option value="ITD Audit">— Belum ada dokumen di repository —</option>`;
+
+      document.getElementById('audit-doc-count').textContent = `${state.auditDocs.length} file`;
+      const tbody = document.getElementById('audit-doc-table-body');
+      if (!state.auditDocs.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-xs text-slate-400">Belum ada dokumen ITD Audit tersimpan.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.auditDocs.map(d => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-4 py-3 font-mono text-xs font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(d.number)}</td>
+          <td class="px-4 py-3 whitespace-nowrap"><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(d.type || 'LHA')}</span></td>
+          <td class="px-4 py-3 text-xs font-medium text-slate-800">${escapeHtml(d.title)}<div class="text-[11px] text-slate-400">${escapeHtml(d.period)}</div></td>
+          <td class="px-4 py-3 text-xs text-slate-600"><i class="fa-regular fa-file mr-1 text-slate-400"></i>${escapeHtml(d.fileName)}<div class="text-[10px] text-slate-400">${escapeHtml(d.fileSize || '-')}</div></td>
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(d.uploadDate)}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+            ${d.dataUrl
+              ? `<button onclick="downloadAuditDoc('${d.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"><i class="fa-solid fa-download mr-1"></i>Unduh</button>`
+              : `<span class="text-[10px] text-slate-400 px-2">Metadata</span>`
+            }
+            <button onclick="promptDeleteAuditDoc('${d.id}')" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 hover:bg-rose-50 transition" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function downloadAuditDoc(id) {
+      const doc = state.auditDocs.find(d => d.id === id);
+      if (!doc || !doc.dataUrl) return;
+      const a = document.createElement('a');
+      a.href = doc.dataUrl;
+      a.download = doc.fileName;
+      a.click();
+      showToast(`Mengunduh ${doc.fileName}...`, 'info');
+    }
+
+    function promptDeleteAuditDoc(id) {
+      const doc = state.auditDocs.find(d => d.id === id);
+      if (!doc) return;
+      openConfirm('Hapus Dokumen Audit?', `Dokumen ${doc.number} (${doc.fileName}) akan dihapus dari repository.`, async () => {
+        state.auditDocs = state.auditDocs.filter(d => d.id !== id);
+        addTrail('DELETE', doc.number, `Menghapus file repository: ${doc.fileName}.`);
+        await persist();
+        renderAuditSection();
+        showToast(`Dokumen ${doc.number} dihapus.`, 'info');
+      });
+    }
+
+    // =========================================================================
+    // 8. TAB 4: MASTER LISTING AP
+    // =========================================================================
+    function renderMasterTable() {
+      const q = document.getElementById('master-search').value.trim().toLowerCase();
+      const src = document.getElementById('master-filter-source').value;
+      const st = document.getElementById('master-filter-status').value;
+
+      const filtered = state.activityPlans.filter(ap => {
+        const eff = getEffectiveStatus(ap);
+        const matchSrc = src === 'Semua' || ap.source === src;
+        const matchSt = st === 'Semua' || eff === st;
+        const matchQ = !q ||
+          ap.id.toLowerCase().includes(q) ||
+          ap.desc.toLowerCase().includes(q) ||
+          ap.pic.toLowerCase().includes(q) ||
+          (ap.ref || '').toLowerCase().includes(q);
+        return matchSrc && matchSt && matchQ;
+      });
+
+      document.getElementById('master-shown-count').textContent = filtered.length;
+      document.getElementById('master-total-count').textContent = state.activityPlans.length;
+
+      const tbody = document.getElementById('master-table-body');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-10 text-center text-xs text-slate-400">Tidak ada Activity Plan yang cocok dengan filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(ap => {
+        const eff = getEffectiveStatus(ap);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(ap.id)}</td>
+            <td class="px-4 py-3 whitespace-nowrap"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getSourceBadge(ap.source)}">${escapeHtml(ap.source)}</span></td>
+            <td class="px-4 py-3 text-xs text-slate-500 max-w-[170px] truncate" title="${escapeHtml(ap.ref)}">${escapeHtml(ap.ref)}</td>
+            <td class="px-4 py-3 text-xs text-slate-800 font-medium leading-relaxed">${escapeHtml(ap.desc)}</td>
+            <td class="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">${escapeHtml(ap.pic)}</td>
+            <td class="px-4 py-3 text-xs font-mono whitespace-nowrap ${eff === 'Overdue' ? 'text-rose-600 font-bold' : 'text-slate-600'}">${escapeHtml(ap.dueDate)}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="flex flex-col gap-1">
+                <select onchange="inlineUpdateStatus('${ap.id}', this.value)" class="text-xs font-semibold rounded-lg border px-2 py-1 cursor-pointer focus:outline-none ${getStatusBadgeClass(eff)}">
+                  <option value="Open" ${ap.status === 'Open' ? 'selected' : ''}>Open</option>
+                  <option value="Done" ${ap.status === 'Done' ? 'selected' : ''}>Done</option>
+                  <option value="Hold" ${ap.status === 'Hold' ? 'selected' : ''}>Hold</option>
+                  <option value="Void" ${ap.status === 'Void' ? 'selected' : ''}>Void</option>
+                </select>
+                ${eff === 'Overdue' ? `<span class="text-[10px] font-bold text-rose-600"><i class="fa-solid fa-clock mr-0.5"></i>Auto: Overdue</span>` : ''}
+              </div>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(ap.note || '-')}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+              <button onclick="openEditModal('${ap.id}')" class="text-slate-500 hover:text-blue-600 p-1.5 rounded-lg hover:bg-blue-50 transition" title="Edit"><i class="fa-solid fa-pen text-xs"></i></button>
+              <button onclick="openApTrailModal('${ap.id}')" class="text-slate-500 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition" title="Lihat Audit Trail"><i class="fa-solid fa-clock-rotate-left text-xs"></i></button>
+              <button onclick="promptDeleteAp('${ap.id}')" class="text-slate-500 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition" title="Hapus"><i class="fa-solid fa-trash-can text-xs"></i></button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function inlineUpdateStatus(id, newStatus) {
+      const target = state.activityPlans.find(a => a.id === id);
+      if (!target) return;
+      const oldStatus = target.status;
+      target.status = newStatus;
+      addTrail('STATUS', id, `Status manual diubah ${oldStatus} → ${newStatus}.`);
+      await persist();
+      renderMasterTable();
+      renderOverview();
+      showToast(`Status ${id} diperbarui ke ${newStatus}.`);
+    }
+
+    function openEditModal(id) {
+      const ap = state.activityPlans.find(a => a.id === id);
+      if (!ap) return;
+      document.getElementById('edit-ap-id').value = ap.id;
+      document.getElementById('edit-ap-id-display').value = ap.id;
+      document.getElementById('edit-ap-source').value = ap.source;
+      document.getElementById('edit-ap-ref').value = ap.ref || '';
+      document.getElementById('edit-ap-desc').value = ap.desc;
+      document.getElementById('edit-ap-pic').value = ap.pic;
+      document.getElementById('edit-ap-due').value = ap.dueDate;
+      document.getElementById('edit-ap-status').value = ap.status;
+      document.getElementById('edit-ap-note').value = ap.note || '';
+      openModal('edit-ap-modal');
+    }
+
+    function openApTrailModal(id) {
+      document.getElementById('ap-trail-title').textContent = `Riwayat Audit Trail — ${id}`;
+      const logs = state.auditTrail.filter(t => t.refId === id);
+      document.getElementById('ap-trail-body').innerHTML = logs.length
+        ? logs.map(l => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800">${escapeHtml(l.role)}</span>
+              <span class="font-mono text-[11px] text-slate-500">${escapeHtml(l.time)}</span>
+            </div>
+            <div class="text-slate-600"><span class="font-semibold text-blue-700">[${escapeHtml(l.action)}]</span> ${escapeHtml(l.detail)}</div>
+          </div>
+        `).join('')
+        : `<p class="text-center text-slate-400 py-6">Belum ada catatan perubahan untuk ${escapeHtml(id)}.</p>`;
+      openModal('ap-trail-modal');
+    }
+
+    function promptDeleteAp(id) {
+      openConfirm('Hapus Activity Plan?', `Item ${id} akan dihapus dari Master Listing AP.`, async () => {
+        state.activityPlans = state.activityPlans.filter(a => a.id !== id);
+        addTrail('DELETE', id, `Menghapus Activity Plan ${id} dari Master Listing.`);
+        await persist();
+        renderMasterTable();
+        renderOverview();
+        showToast(`${id} telah dihapus.`, 'info');
+      });
+    }
+
+    function exportMasterCSV() {
+      const bom = '\uFEFF';
+      const headers = ['ID AP', 'Sumber', 'Referensi Dokumen', 'Uraian Activity Plan', 'PIC', 'Due Date', 'Status Efektif', 'Status Manual', 'Keterangan'];
+      const rows = state.activityPlans.map(ap => [
+        ap.id,
+        ap.source,
+        `"${(ap.ref || '').replace(/"/g, '""')}"`,
+        `"${(ap.desc || '').replace(/"/g, '""')}"`,
+        `"${(ap.pic || '').replace(/"/g, '""')}"`,
+        ap.dueDate,
+        getEffectiveStatus(ap),
+        ap.status,
+        `"${(ap.note || '').replace(/"/g, '""')}"`
+      ]);
+      const csv = bom + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Master_Listing_AP_${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File CSV (Excel-ready) berhasil diunduh.');
+    }
+
+    // =========================================================================
+    // 9. TAB 5: AUDIT TRAIL
+    // =========================================================================
+    function renderTrailTable() {
+      const q = document.getElementById('trail-search').value.trim().toLowerCase();
+      const filtered = state.auditTrail.filter(t =>
+        !q || t.refId.toLowerCase().includes(q) || t.action.toLowerCase().includes(q) || t.role.toLowerCase().includes(q) || t.detail.toLowerCase().includes(q)
+      );
+      const tbody = document.getElementById('trail-table-body');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">Tidak ada catatan audit trail ditemukan.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered.map(t => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">${escapeHtml(t.time)}</td>
+          <td class="px-4 py-3 text-xs font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(t.role)}</td>
+          <td class="px-4 py-3 whitespace-nowrap"><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(t.action)}</span></td>
+          <td class="px-4 py-3 font-mono text-xs font-semibold text-blue-700 whitespace-nowrap">${escapeHtml(t.refId)}</td>
+          <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(t.detail)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 10. BACKUP / RESTORE JSON & RESET
+    // =========================================================================
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Backup_AP_Tracker_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh.');
+    }
+
+    function handleRestoreJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.activityPlans)) throw new Error('Format JSON tidak valid');
+          state = parsed;
+          addTrail('RESTORE', 'SYSTEM', `Restore data penuh dari file ${file.name}.`);
+          await persist();
+          document.getElementById('role-select').value = state.activeRole || 'Auditor (ITD)';
+          renderAll();
+          showToast('Restore JSON berhasil! Seluruh data telah dimuat.');
+        } catch (err) {
+          showToast('Gagal membaca file Backup JSON.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function promptResetDemo() {
+      openConfirm('Reset Data Contoh?', 'Seluruh perubahan lokal akan diganti kembali dengan data contoh awal.', async () => {
+        state = buildDefaultState();
+        await persist();
+        renderAll();
+        showToast('Data contoh berhasil dikembalikan.', 'info');
+      });
+    }
+
+    // =========================================================================
+    // 11. INITIALIZATION
+    // =========================================================================
+    function renderAll() {
+      updateSidebarCounts();
+      renderOverview();
+      renderNotulenArchives();
+      renderAuditSection();
+      renderMasterTable();
+      renderTrailTable();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('current-date-label').textContent = new Date().toLocaleDateString('id-ID', {
+        weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+      });
+      document.getElementById('notulen-date').value = getTodayISO();
+
+      // Open IndexedDB and load saved state
+      await openDB();
+      if (usingIndexedDB) {
+        document.getElementById('db-status-label').textContent = 'IndexedDB Aktif';
+        document.getElementById('db-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else {
+        document.getElementById('db-status-label').textContent = 'LocalStorage Aktif';
+        document.getElementById('db-status-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      const saved = await loadPersistedState();
+      if (saved && Array.isArray(saved.activityPlans)) {
+        state = saved;
+      } else {
+        await savePersistedState(state);
+      }
+
+      document.getElementById('role-select').value = state.activeRole || 'Auditor (ITD)';
+
+      // Sidebar Nav Binding
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Confirm Modal Button
+      document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+        closeModal('confirm-modal');
+        if (pendingConfirmAction) {
+          await pendingConfirmAction();
+          pendingConfirmAction = null;
+        }
+      });
+
+      // Edit AP Form Submit
+      document.getElementById('edit-ap-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('edit-ap-id').value;
+        const ap = state.activityPlans.find(a => a.id === id);
+        if (!ap) return;
+        const oldSt = ap.status;
+        ap.source = document.getElementById('edit-ap-source').value;
+        ap.ref = document.getElementById('edit-ap-ref').value.trim();
+        ap.desc = document.getElementById('edit-ap-desc').value.trim();
+        ap.pic = document.getElementById('edit-ap-pic').value.trim();
+        ap.dueDate = document.getElementById('edit-ap-due').value;
+        ap.status = document.getElementById('edit-ap-status').value;
+        ap.note = document.getElementById('edit-ap-note').value.trim();
+        addTrail('EDIT', id, `Memperbarui detail AP (status ${oldSt} → ${ap.status}).`);
+        await persist();
+        closeModal('edit-ap-modal');
+        renderMasterTable();
+        renderOverview();
+        showToast(`${id} berhasil diperbarui.`);
+      });
+
+      initUploadEvents();
+      initAuditForms();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
