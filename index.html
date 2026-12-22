@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDCA KLIK &amp; DLP (v14)</title>
+  <title>PDCA KLIK &amp; DLP (v17)</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1504,192 +1504,115 @@
     }
 
     function parseDlpSheetStructured(rows) {
-      if (!rows || rows.length < 25) return null;
+      if (!rows || rows.length < 5) return null;
       const romanRe = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)\.?$/i;
-      const numRe = /^(\d+)\.?$/;
 
-      // Cek apakah ini template Minute of Meeting / Direksi (kolom AE/AJ/AO/AT)
-      const headerSample = rows.slice(0, 35).map(r => (r || []).join(' ')).join(' ');
-      const isMomFormat = /Minute of Meeting|Pembahasan Utama Meeting|Corrective Action\/Keputusan|Pareto Problem/i.test(headerSample);
-      const isDireksiFormat = /Nama PIC|Start Date|End Date|Nama Atasan|Topic Pembahasan/i.test(headerSample);
-      if (!isMomFormat && !isDireksiFormat) {
-        return null;
-      }
+      // 1. Deteksi dinamis baris header kolom (Nama PIC, Start Date, End Date, Nama Atasan)
+      let headerRow = -1;
+      let colPic = -1;
+      let colStart = -1;
+      let colEnd = -1;
+      let colAtasan = -1;
 
-      // ================================================================
-      // FORMAT BARU: Minute of Meeting (contoh: 21.12.26 Plan Pencarian Gudang KRW)
-      // ================================================================
-      if (isMomFormat && !/Revisi\/Tambahan|Topic Pembahasan/i.test(headerSample)) {
-        const out = [];
-        let groupNo = 0;
-        let inFooter = false;
-        for (let r = 24; r < rows.length; r++) {
-          const row = rows[r] || [];
-          const bVal = String(row[1] ?? '').trim();
-          if (/^cc:?$/i.test(bVal)) {
-            inFooter = true;
-            break;
-          }
-          const gVal = String(row[6] ?? '').trim();
-          if (!romanRe.test(gVal)) continue;
-
-          const rClean = gVal.toLowerCase().replace(/\.$/, '');
-          let noDisp = '';
-          if (rClean === 'i') {
-            groupNo += 1;
-            noDisp = String(groupNo);
-          } else if (groupNo === 0) {
-            groupNo = 1;
-            noDisp = '1';
-          }
-
-          let desc = '';
-          for (let c = 7; c < Math.min(row.length, 28); c++) {
-            const v = String(row[c] ?? '').trim();
-            if (v) { desc = v; break; }
-          }
-          if (!desc) continue;
-
-          out.push({
-            no: noDisp,
-            roman: rClean + '.',
-            desc,
-            pic: normalizeDlpNameField(row[30]),
-            startDate: excelSerialToISO(row[35]),
-            dueDate: excelSerialToISO(row[40]),
-            atasan: normalizeDlpNameField(row[45]),
-            status: 'Open'
-          });
-        }
-        if (out.length) return out;
-      }
-
-      // ================================================================
-      // FORMAT LAMA: Direksi1809v1 (1., 2., 3., 4. + Revisi/Tambahan)
-      // ================================================================
-      const out = [];
-      let revGroupNo = 0;
-
-      // Cari batas bagian "Revisi/Tambahan" atau "Breakdown AP" jika ada
-      let revStartIdx = rows.length;
-      for (let r = 26; r < rows.length; r++) {
-        const eVal = String((rows[r] || [])[4] ?? '').trim();
-        if (/^revisi\/tambahan|^breakdown ap/i.test(eVal)) {
-          revStartIdx = r;
-          break;
-        }
-      }
-
-      const parseNumberedSection = (startR, endR) => {
-        const headings = [];
-        for (let r = startR; r < endR; r++) {
-          const row = rows[r] || [];
-          const fVal = String(row[5] ?? '').trim();
-          const m = fVal.match(numRe);
-          if (m) {
-            let desc = '';
-            for (let c = 6; c < Math.min(row.length, 25); c++) {
-              const v = String(row[c] ?? '').trim();
-              if (v) { desc = v; break; }
-            }
-            headings.push({ r, num: m[1], desc });
-          }
-        }
-
-        for (let i = 0; i < headings.length; i++) {
-          const h = headings[i];
-          const rEnd = (i + 1 < headings.length) ? headings[i + 1].r : endR;
-
-          const romansInBlock = [];
-          for (let r = h.r + 1; r < rEnd; r++) {
-            const row = rows[r] || [];
-            let romanVal = '';
-            let romanCol = -1;
-            for (const c of [5, 6]) {
-              const v = String(row[c] ?? '').trim();
-              if (romanRe.test(v)) {
-                romanVal = v.toLowerCase().replace(/\.$/, '');
-                romanCol = c;
-                break;
-              }
-            }
-            if (romanVal) {
-              let desc = '';
-              for (let c = romanCol + 1; c < Math.min(row.length, romanCol + 16); c++) {
-                const v = String(row[c] ?? '').trim();
-                if (v) { desc = v; break; }
-              }
-              romansInBlock.push({ r, romanVal, desc, row });
-            }
-          }
-
-          if (romansInBlock.length) {
-            for (const item of romansInBlock) {
-              const noDisp = (item.romanVal === 'i') ? h.num : '';
-              out.push({
-                no: noDisp,
-                roman: item.romanVal + '.',
-                desc: item.desc,
-                pic: normalizeDlpNameField(item.row[30]),
-                startDate: excelSerialToISO(item.row[35]),
-                dueDate: excelSerialToISO(item.row[40]),
-                atasan: normalizeDlpNameField(item.row[45]),
-                status: 'Open'
-              });
-            }
-          } else {
-            const row = rows[h.r] || [];
-            out.push({
-              no: h.num,
-              roman: '',
-              desc: h.desc,
-              pic: normalizeDlpNameField(row[30]),
-              startDate: excelSerialToISO(row[35]),
-              dueDate: excelSerialToISO(row[40]),
-              atasan: normalizeDlpNameField(row[45]),
-              status: 'Open'
-            });
-          }
-        }
-      };
-
-      parseNumberedSection(26, revStartIdx);
-
-      for (let r = revStartIdx; r < rows.length; r++) {
+      for (let r = 0; r < Math.min(rows.length, 60); r++) {
         const row = rows[r] || [];
-        let romanVal = '';
-        let romanCol = -1;
-        for (const c of [5, 6]) {
+        const joined = row.map(c => String(c ?? '')).join(' ');
+        if (/Nama\s*PIC|Start\s*Date|End\s*Date|Nama\s*Atasan|\bPIC\b/i.test(joined)) {
+          headerRow = r;
+          row.forEach((cell, cIdx) => {
+            const h = String(cell ?? '').trim().toLowerCase();
+            if (colPic < 0 && /nama\s*pic|^pic$/.test(h)) colPic = cIdx;
+            else if (colStart < 0 && /start\s*date|mulai/.test(h)) colStart = cIdx;
+            else if (colEnd < 0 && /end\s*date|due\s*date|deadline|selesai/.test(h)) colEnd = cIdx;
+            else if (colAtasan < 0 && /nama\s*atasan|atasan/.test(h) && !/tgl|tanggal|kontrol/.test(h)) colAtasan = cIdx;
+          });
+          if (colPic >= 0 || colEnd >= 0) break;
+        }
+      }
+
+      if (colPic < 0) colPic = 30;
+      if (colStart < 0) colStart = 35;
+      if (colEnd < 0) colEnd = 40;
+      if (colAtasan < 0) colAtasan = 45;
+
+      // Deteksi kolom Romawi secara dinamis (default G / index 6)
+      let colRoman = 6;
+      const scanLimit = Math.min(rows.length, (headerRow >= 0 ? headerRow + 30 : 60));
+      const romanCounts = {};
+      for (let r = Math.max(0, headerRow + 1); r < scanLimit; r++) {
+        const row = rows[r] || [];
+        for (let c = 0; c < Math.min(row.length, 12); c++) {
           const v = String(row[c] ?? '').trim();
           if (romanRe.test(v)) {
-            romanVal = v.toLowerCase().replace(/\.$/, '');
-            romanCol = c;
-            break;
+            romanCounts[c] = (romanCounts[c] || 0) + 1;
           }
         }
-        if (!romanVal) continue;
+      }
+      const bestRomanCol = Object.entries(romanCounts).sort((a, b) => b[1] - a[1])[0];
+      if (bestRomanCol) colRoman = parseInt(bestRomanCol[0], 10);
 
-        let desc = '';
-        for (let c = romanCol + 1; c < Math.min(row.length, romanCol + 16); c++) {
-          const v = String(row[c] ?? '').trim();
-          if (v) { desc = v; break; }
+      const startRow = headerRow >= 0 ? headerRow + 1 : 0;
+      const out = [];
+      let groupNo = 0;
+      let inNotesSection = false;
+      let seenAnyItem = false;
+
+      for (let r = startRow; r < rows.length; r++) {
+        const row = rows[r] || [];
+        // Cek CC: di beberapa kolom awal
+        const earlyJoined = row.slice(0, 6).map(v => String(v ?? '').trim()).join(' ');
+        if (seenAnyItem && /^cc:?\b/i.test(String(row[1] ?? '').trim())) {
+          break;
         }
+        if (seenAnyItem && /\bcc:\s*(bp|ibu|bpk|tim|all|dept)/i.test(earlyJoined)) {
+          break;
+        }
+
+        const gVal = String(row[colRoman] ?? '').trim();
+        if (/^notes:?$/i.test(gVal)) {
+          inNotesSection = true;
+          continue;
+        }
+
+        // Reset flag Notes jika ketemu blok Pembahasan Utama baru
+        const prevVal = colRoman > 0 ? String(row[colRoman - 1] ?? '').trim() : '';
+        const nextVal = String(row[colRoman + 1] ?? '').trim();
+        if (/^\d+(\.0+)?$/.test(prevVal) && nextVal) {
+          inNotesSection = false;
+          continue;
+        }
+        if (inNotesSection) continue;
+
+        if (!romanRe.test(gVal)) continue;
+
+        const rClean = gVal.toLowerCase().replace(/\.$/, '');
         let noDisp = '';
-        if (romanVal === 'i') {
-          revGroupNo += 1;
-          noDisp = String(revGroupNo);
-        } else if (revGroupNo === 0) {
-          revGroupNo = 1;
+        if (rClean === 'i') {
+          groupNo += 1;
+          noDisp = String(groupNo);
+        } else if (groupNo === 0) {
+          groupNo = 1;
           noDisp = '1';
         }
+
+        // Ambil Keterangan dari kolom setelah Romawi hingga sebelum PIC
+        let desc = '';
+        const descLimit = Math.min(row.length, colPic > colRoman ? colPic : row.length);
+        for (let c = colRoman + 1; c < descLimit; c++) {
+          const v = String(row[c] ?? '').trim();
+          if (v && v !== '-' && v !== '*') { desc = v; break; }
+        }
+        if (!desc) continue;
+
+        seenAnyItem = true;
         out.push({
           no: noDisp,
-          roman: romanVal + '.',
+          roman: rClean + '.',
           desc,
-          pic: normalizeDlpNameField(row[30]),
-          startDate: excelSerialToISO(row[35]),
-          dueDate: excelSerialToISO(row[40]),
-          atasan: normalizeDlpNameField(row[45]),
+          pic: normalizeDlpNameField(row[colPic]),
+          startDate: excelSerialToISO(row[colStart]),
+          dueDate: excelSerialToISO(row[colEnd]),
+          atasan: normalizeDlpNameField(row[colAtasan]),
           status: 'Open'
         });
       }
@@ -1697,7 +1620,7 @@
       return out.length ? out : null;
     }
 
-    function handleNotulenFile(file) {
+function handleNotulenFile(file) {
       pendingNotulenFileObj = file;
       pendingNotulenTextContent = '';
       currentPreviewFile = file.name;
@@ -1722,8 +1645,7 @@
           try {
             const wb = window.XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
             let allParsed = [];
-            const preferredSheets = wb.SheetNames.filter(n => /direksi.*v1/i.test(n));
-            const targetSheets = preferredSheets.length ? preferredSheets : [wb.SheetNames[0]];
+            const targetSheets = wb.SheetNames;
             targetSheets.forEach(sheetName => {
               const ws = wb.Sheets[sheetName];
               const rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
