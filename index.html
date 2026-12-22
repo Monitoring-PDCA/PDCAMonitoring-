@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDCA KLIK &amp; DLP</title>
+  <title>PDCA KLIK &amp; DLP (v12)</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -538,13 +538,15 @@
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                  <th class="px-4 py-3 font-semibold">#</th>
-                  <th class="px-4 py-3 font-semibold min-w-[260px]">Uraian Activity Plan</th>
+                  <th class="px-4 py-3 font-semibold">No</th>
+                  <th class="px-4 py-3 font-semibold">Romawi</th>
+                  <th class="px-4 py-3 font-semibold min-w-[240px]">Keterangan</th>
                   <th class="px-4 py-3 font-semibold">PIC</th>
-                  <th class="px-4 py-3 font-semibold">Due Date</th>
-                  <th class="px-4 py-3 font-semibold">Status Awal</th>
-                  <th class="px-4 py-3 font-semibold text-center">Hapus</th>
-                </tr>
+                  <th class="px-4 py-3 font-semibold">Start</th>
+                  <th class="px-4 py-3 font-semibold">End</th>
+                  <th class="px-4 py-3 font-semibold">Atasan</th>
+                  <th class="px-4 py-3 font-semibold">Status</th>
+                  <th class="px-4 py-3 font-semibold text-center">Hapus</th></tr>
               </thead>
               <tbody id="preview-table-body" class="divide-y divide-slate-100"></tbody>
             </table>
@@ -837,129 +839,9 @@
     // =========================================================================
     function buildDefaultState() {
       return {
-        activityPlans: [
-          {
-            id: 'AP-ITD-001',
-            source: 'ITD Audit',
-            ref: 'ITD/2026/KGW21-SO',
-            desc: 'Penggantian gembok gudang AHM Oli & Ban sesuai standar 2 gembok dan dual custody SOP',
-            pic: 'Ekspedisi SPV / ADH',
-            dueDate: '2026-10-02',
-            status: 'Done',
-            note: 'Selesai 02 Okt 2026 — bukti foto terverifikasi'
-          },
-          {
-            id: 'AP-ITD-002',
-            source: 'ITD Audit',
-            ref: 'ITD/2026/KGW21-SO',
-            desc: 'Koordinasi pengadaan seragam kerja Picker, Packer, dan Penalian dengan GA',
-            pic: 'Oli Part & Eks Sub Div Head',
-            dueDate: '2026-10-05',
-            status: 'Done',
-            note: 'Selesai 05 Okt 2026 — disetujui GA'
-          },
-          {
-            id: 'AP-ITD-003',
-            source: 'ITD Audit',
-            ref: 'ITD/2026/KGW21-SO',
-            desc: 'Penyelesaian selisih stok minus AHM Oli 1.891 botol (Rp 48.951.870) & validasi migrasi sistem 2021',
-            pic: 'Dept Head Part Acct',
-            dueDate: '2026-12-15',
-            status: 'Open',
-            note: 'Akan otomatis Overdue jika melewati due date; sedang rekonsiliasi IT'
-          },
-          {
-            id: 'AP-ITD-004',
-            source: 'ITD Audit',
-            ref: 'ITD/2026/KGW21-SO',
-            desc: 'Penyusunan SOP mutasi barang antar cabang beserta standar leadtime kirim & terima',
-            pic: 'SOP Dept Head',
-            dueDate: '2027-01-31',
-            status: 'Hold',
-            note: 'Menunggu review akhir Area Manager Part'
-          },
-          {
-            id: 'AP-ITD-005',
-            source: 'ITD Audit',
-            ref: 'ITD/2026/DLP-CCTV',
-            desc: 'Pembaruan SOP pengelolaan CCTV & penetapan penanggung jawab monitoring berkala',
-            pic: 'Oli Part & Eks Sub Div Head',
-            dueDate: '2026-12-27',
-            status: 'Open',
-            note: 'Segera jatuh tempo (H-7)'
-          },
-          {
-            id: 'AP-DLP-001',
-            source: 'DLP',
-            ref: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx',
-            desc: 'Penataan ulang layout gudang AHM Oli & pemisahan area transit barang retur toko',
-            pic: 'Koordinator Gudang Oli',
-            dueDate: '2026-11-30',
-            status: 'Open',
-            note: 'Kapasitas rak masih dalam penyesuaian'
-          },
-          {
-            id: 'AP-DLP-002',
-            source: 'DLP',
-            ref: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx',
-            desc: 'Sosialisasi ulang ketentuan akses area gudang (wajib form izin Manager) ke tim Sales & KDH',
-            pic: 'Ekspedisi Supervisor',
-            dueDate: '2026-12-20',
-            status: 'Done',
-            note: 'Briefing sudah terlaksana'
-          },
-          {
-            id: 'AP-KLIK-001',
-            source: 'KLIKDLP',
-            ref: 'Notulensi KLIKDLP Sprint 12.pdf',
-            desc: 'Integrasi notifikasi keterlambatan input DO principal (Screen 503 vs 504) di dashboard',
-            pic: 'IT Div Head',
-            dueDate: '2026-12-26',
-            status: 'Open',
-            note: 'Tahap UAT — segera jatuh tempo'
-          },
-          {
-            id: 'AP-KLIK-002',
-            source: 'KLIKDLP',
-            ref: 'Notulensi KLIKDLP Sprint 10.pdf',
-            desc: 'Pembuatan form cetak serah terima fisik manual pengiriman lokal Express',
-            pic: 'Oli Part & Eks Sub Div Head',
-            dueDate: '2026-11-15',
-            status: 'Void',
-            note: 'Dibatalkan karena sudah menggunakan scan barcode sistem'
-          }
-        ],
-        notulenArchives: [
-          { fileName: '2026. Notulensi Meeting DLP 2026 (FINAL).xlsx', source: 'DLP', date: '2026-12-14', count: 2 },
-          { fileName: 'Notulensi KLIKDLP Sprint 12.pdf', source: 'KLIKDLP', date: '2026-12-08', count: 1 },
-          { fileName: 'Notulensi KLIKDLP Sprint 10.pdf', source: 'KLIKDLP', date: '2026-11-10', count: 1 }
-        ],
-        auditDocs: [
-          {
-            id: 'DOC-001',
-            number: 'ITD/2026/KGW21-SO',
-            type: 'LHA',
-            period: 'Q4 2026',
-            title: 'Laporan Stock Opname & Review Pengendalian AHM Semarang (KGW21)',
-            fileName: 'ITD - KGW21 AHM SEMARANG (STOCK OPNAME).docx',
-            fileSize: 'Seed Metadata',
-            mimeType: '',
-            dataUrl: '',
-            uploadDate: '2026-12-01'
-          },
-          {
-            id: 'DOC-002',
-            number: 'ITD/2026/DLP-CCTV',
-            type: 'Kertas Kerja',
-            period: 'Q3 2026',
-            title: 'Audit Keamanan Fisik Gudang & Pengelolaan Rekaman CCTV DLP',
-            fileName: 'KK_CCTV_Keamanan_Gudang_2026.pdf',
-            fileSize: 'Seed Metadata',
-            mimeType: '',
-            dataUrl: '',
-            uploadDate: '2026-09-22'
-          }
-        ]
+        activityPlans: [],
+        notulenArchives: [],
+        auditDocs: []
       };
     }
 
@@ -1454,6 +1336,18 @@
       }
     }
 
+    function promptDeleteNotulenArchive(idx) {
+      const n = state.notulenArchives[idx];
+      if (!n) return;
+      openConfirm('Hapus Arsip Notulen?', `Arsip "${n.fileName}" akan dihapus dari daftar arsip notulen.`, async () => {
+        state.notulenArchives.splice(idx, 1);
+        addTrail('DELETE', n.fileName, `Menghapus arsip notulen ${n.source} (${n.date}).`);
+        await persist();
+        renderNotulenArchives();
+        showToast('Arsip notulen dihapus.', 'info');
+      });
+    }
+
     // =========================================================================
     // 6. TAB 2: UPLOAD & AUTO-LIST NOTULENSI
     // =========================================================================
@@ -1579,6 +1473,174 @@
       return parsed;
     }
 
+
+    function normalizeDlpNameField(val) {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      if (s.length > 80 || /^(sudah berjalan|izin menyusul|sama dengan ap)/i.test(s)) return '';
+      return s;
+    }
+
+    function excelSerialToISO(val) {
+      if (!val) return '';
+      if (val instanceof Date && !isNaN(val)) {
+        return val.toISOString().slice(0, 10);
+      }
+      if (typeof val === 'number' && window.XLSX && window.XLSX.SSF) {
+        try {
+          const d = window.XLSX.SSF.parse_date_code(val);
+          if (d && d.y && d.m && d.d) {
+            return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+          }
+        } catch (_) {}
+      }
+      return normalizeDateValue(val);
+    }
+
+    function parseDlpSheetStructured(rows) {
+      if (!rows || rows.length < 28) return null;
+      const romanRe = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)\.?$/i;
+      const numRe = /^(\d+)\.?$/;
+
+      // Cek apakah ini template Direksi/DLP (kolom F/G dan AE/AJ/AO/AT)
+      const headerSample = rows.slice(0, 30).map(r => (r || []).join(' ')).join(' ');
+      if (!/Nama PIC|Start Date|End Date|Nama Atasan|Topic Pembahasan/i.test(headerSample)) {
+        return null;
+      }
+
+      const out = [];
+      let revGroupNo = 0;
+
+      // Cari batas bagian "Revisi/Tambahan" atau "Breakdown AP" jika ada
+      let revStartIdx = rows.length;
+      for (let r = 26; r < rows.length; r++) {
+        const eVal = String((rows[r] || [])[4] ?? '').trim();
+        if (/^revisi\/tambahan|^breakdown ap/i.test(eVal)) {
+          revStartIdx = r;
+          break;
+        }
+      }
+
+      // Helper untuk membaca blok nomor utama (1., 2., 3., 4., ...)
+      const parseNumberedSection = (startR, endR) => {
+        const headings = [];
+        for (let r = startR; r < endR; r++) {
+          const row = rows[r] || [];
+          const fVal = String(row[5] ?? '').trim();
+          const m = fVal.match(numRe);
+          if (m) {
+            let desc = '';
+            for (let c = 6; c < Math.min(row.length, 25); c++) {
+              const v = String(row[c] ?? '').trim();
+              if (v) { desc = v; break; }
+            }
+            headings.push({ r, num: m[1], desc });
+          }
+        }
+
+        for (let i = 0; i < headings.length; i++) {
+          const h = headings[i];
+          const rEnd = (i + 1 < headings.length) ? headings[i + 1].r : endR;
+
+          const romansInBlock = [];
+          for (let r = h.r + 1; r < rEnd; r++) {
+            const row = rows[r] || [];
+            let romanVal = '';
+            let romanCol = -1;
+            for (const c of [5, 6]) {
+              const v = String(row[c] ?? '').trim();
+              if (romanRe.test(v)) {
+                romanVal = v.toLowerCase().replace(/\.$/, '');
+                romanCol = c;
+                break;
+              }
+            }
+            if (romanVal) {
+              let desc = '';
+              for (let c = romanCol + 1; c < Math.min(row.length, romanCol + 16); c++) {
+                const v = String(row[c] ?? '').trim();
+                if (v) { desc = v; break; }
+              }
+              romansInBlock.push({ r, romanVal, desc, row });
+            }
+          }
+
+          if (romansInBlock.length) {
+            for (const item of romansInBlock) {
+              const noDisp = (item.romanVal === 'i') ? h.num : '';
+              out.push({
+                no: noDisp,
+                roman: item.romanVal + '.',
+                desc: item.desc,
+                pic: normalizeDlpNameField(item.row[30]),
+                startDate: excelSerialToISO(item.row[35]),
+                dueDate: excelSerialToISO(item.row[40]),
+                atasan: normalizeDlpNameField(item.row[45]),
+                status: 'Open'
+              });
+            }
+          } else {
+            const row = rows[h.r] || [];
+            out.push({
+              no: h.num,
+              roman: '',
+              desc: h.desc,
+              pic: normalizeDlpNameField(row[30]),
+              startDate: excelSerialToISO(row[35]),
+              dueDate: excelSerialToISO(row[40]),
+              atasan: normalizeDlpNameField(row[45]),
+              status: 'Open'
+            });
+          }
+        }
+      };
+
+      // Bagian 1: Sebelum Revisi/Tambahan Ibu
+      parseNumberedSection(26, revStartIdx);
+
+      // Bagian 2: Setelah Revisi/Tambahan Ibu (grup Romawi reset mulai 1, 2, 3...)
+      for (let r = revStartIdx; r < rows.length; r++) {
+        const row = rows[r] || [];
+        let romanVal = '';
+        let romanCol = -1;
+        for (const c of [5, 6]) {
+          const v = String(row[c] ?? '').trim();
+          if (romanRe.test(v)) {
+            romanVal = v.toLowerCase().replace(/\.$/, '');
+            romanCol = c;
+            break;
+          }
+        }
+        if (!romanVal) continue;
+
+        let desc = '';
+        for (let c = romanCol + 1; c < Math.min(row.length, romanCol + 16); c++) {
+          const v = String(row[c] ?? '').trim();
+          if (v) { desc = v; break; }
+        }
+        let noDisp = '';
+        if (romanVal === 'i') {
+          revGroupNo += 1;
+          noDisp = String(revGroupNo);
+        } else if (revGroupNo === 0) {
+          revGroupNo = 1;
+          noDisp = '1';
+        }
+        out.push({
+          no: noDisp,
+          roman: romanVal + '.',
+          desc,
+          pic: normalizeDlpNameField(row[30]),
+          startDate: excelSerialToISO(row[35]),
+          dueDate: excelSerialToISO(row[40]),
+          atasan: normalizeDlpNameField(row[45]),
+          status: 'Open'
+        });
+      }
+
+      return out.length ? out : null;
+    }
+
     function handleNotulenFile(file) {
       pendingNotulenFileObj = file;
       pendingNotulenTextContent = '';
@@ -1604,10 +1666,13 @@
           try {
             const wb = window.XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
             let allParsed = [];
-            wb.SheetNames.forEach(sheetName => {
+            const preferredSheets = wb.SheetNames.filter(n => /direksi.*v1/i.test(n));
+            const targetSheets = preferredSheets.length ? preferredSheets : [wb.SheetNames[0]];
+            targetSheets.forEach(sheetName => {
               const ws = wb.Sheets[sheetName];
               const rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-              const sheetItems = parseSheetRowsToAP(rows);
+              const dlpItems = parseDlpSheetStructured(rows);
+              const sheetItems = dlpItems || parseSheetRowsToAP(rows);
               allParsed = allParsed.concat(sheetItems);
             });
             if (allParsed.length > 0) {
@@ -1630,11 +1695,10 @@
           try {
             const result = await window.mammoth.extractRawText({ arrayBuffer: e.target.result });
             pendingNotulenTextContent = result.value || '';
-            const lines = pendingNotulenTextContent.split(/?
-/).map(l => l.trim()).filter(l => l.length >= 5);
+            const lines = pendingNotulenTextContent.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 5);
             if (lines.length > 0) {
               previewItems = lines.map(line => {
-                const delim = line.includes('	') ? '	' : line.includes(';') ? ';' : line.includes('|') ? '|' : null;
+                const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : line.includes('|') ? '|' : null;
                 if (delim) {
                   const parts = line.split(delim).map(p => p.trim());
                   return {
@@ -1726,11 +1790,14 @@
       container.classList.remove('hidden');
       tbody.innerHTML = previewItems.map((item, idx) => `
         <tr>
-          <td class="px-4 py-2.5 text-xs font-mono text-slate-500">${idx + 1}</td>
-          <td class="px-4 py-2.5"><textarea rows="2" onchange="previewItems[${idx}].desc=this.value" class="w-full min-w-[260px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 leading-relaxed resize-y">${escapeHtml(item.desc)}</textarea></td>
-          <td class="px-4 py-2.5"><input type="text" value="${escapeHtml(item.pic)}" onchange="previewItems[${idx}].pic=this.value" class="w-36 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" /></td>
-          <td class="px-4 py-2.5"><input type="date" value="${item.dueDate}" onchange="previewItems[${idx}].dueDate=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5" /></td>
-          <td class="px-4 py-2.5">
+          <td class="px-3 py-2.5 text-xs font-mono font-bold text-slate-700">${escapeHtml(item.no ?? '')}</td>
+          <td class="px-3 py-2.5 text-xs font-mono text-slate-500">${escapeHtml(item.roman || '')}</td>
+          <td class="px-3 py-2.5"><textarea rows="2" onchange="previewItems[${idx}].desc=this.value" class="w-full min-w-[240px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 leading-relaxed resize-y">${escapeHtml(item.desc)}</textarea></td>
+          <td class="px-3 py-2.5"><input type="text" value="${escapeHtml(item.pic || '')}" placeholder="-" onchange="previewItems[${idx}].pic=this.value" class="w-32 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" /></td>
+          <td class="px-3 py-2.5"><input type="date" value="${escapeHtml(item.startDate || '')}" onchange="previewItems[${idx}].startDate=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5" /></td>
+          <td class="px-3 py-2.5"><input type="date" value="${escapeHtml(item.dueDate || '')}" onchange="previewItems[${idx}].dueDate=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5" /></td>
+          <td class="px-3 py-2.5"><input type="text" value="${escapeHtml(item.atasan || '')}" placeholder="-" onchange="previewItems[${idx}].atasan=this.value" class="w-32 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" /></td>
+          <td class="px-3 py-2.5">
             <select onchange="previewItems[${idx}].status=this.value" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5">
               <option value="Open" ${item.status === 'Open' ? 'selected' : ''}>Open</option>
               <option value="Hold" ${item.status === 'Hold' ? 'selected' : ''}>Hold</option>
@@ -1738,11 +1805,10 @@
               <option value="Void" ${item.status === 'Void' ? 'selected' : ''}>Void</option>
             </select>
           </td>
-          <td class="px-4 py-2.5 text-center">
+          <td class="px-3 py-2.5 text-center">
             <button onclick="previewItems.splice(${idx},1); renderPreviewTable();" class="text-slate-400 hover:text-rose-600 p-1"><i class="fa-solid fa-trash-can"></i></button>
           </td>
-        </tr>
-      `).join('');
+        </tr>      `).join('');
     }
 
     function clearPreview() {
@@ -1770,15 +1836,22 @@
 
       valid.forEach(item => {
         const id = generateApId(source);
+        const noteParts = [`Auto-list dari upload ${date}`];
+        if (item.startDate) noteParts.push(`Start: ${item.startDate}`);
+        if (item.atasan) noteParts.push(`Atasan: ${item.atasan}`);
         state.activityPlans.unshift({
           id,
           source,
           ref: refName,
+          no: item.no || '',
+          roman: item.roman || '',
           desc: item.desc.trim(),
-          pic: item.pic.trim() || 'PIC Unit',
-          dueDate: item.dueDate || getTodayISO(),
+          pic: (item.pic || '').trim(),
+          startDate: item.startDate || '',
+          dueDate: item.dueDate || '',
+          atasan: (item.atasan || '').trim(),
           status: item.status || 'Open',
-          note: `Auto-list dari upload ${date}`
+          note: noteParts.join(' | ')
         });
         addTrail('CREATE', id, `Ditambahkan dari notulen ${refName} (${source}).`);
       });
@@ -1841,6 +1914,9 @@
             </button>
             <button type="button" onclick="downloadNotulenArchive(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
               <i class="fa-solid fa-download"></i> Unduh
+            </button>
+            <button type="button" onclick="promptDeleteNotulenArchive(${idx})" class="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition" title="Hapus Arsip">
+              <i class="fa-solid fa-trash-can"></i> Hapus
             </button>
           </div>
         </div>
