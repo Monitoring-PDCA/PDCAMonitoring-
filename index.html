@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDCA KLIK &amp; DLP (v13)</title>
+  <title>PDCA KLIK &amp; DLP (v14)</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1504,16 +1504,69 @@
     }
 
     function parseDlpSheetStructured(rows) {
-      if (!rows || rows.length < 28) return null;
+      if (!rows || rows.length < 25) return null;
       const romanRe = /^(i|ii|iii|iv|v|vi|vii|viii|ix|x)\.?$/i;
       const numRe = /^(\d+)\.?$/;
 
-      // Cek apakah ini template Direksi/DLP (kolom F/G dan AE/AJ/AO/AT)
-      const headerSample = rows.slice(0, 30).map(r => (r || []).join(' ')).join(' ');
-      if (!/Nama PIC|Start Date|End Date|Nama Atasan|Topic Pembahasan/i.test(headerSample)) {
+      // Cek apakah ini template Minute of Meeting / Direksi (kolom AE/AJ/AO/AT)
+      const headerSample = rows.slice(0, 35).map(r => (r || []).join(' ')).join(' ');
+      const isMomFormat = /Minute of Meeting|Pembahasan Utama Meeting|Corrective Action\/Keputusan|Pareto Problem/i.test(headerSample);
+      const isDireksiFormat = /Nama PIC|Start Date|End Date|Nama Atasan|Topic Pembahasan/i.test(headerSample);
+      if (!isMomFormat && !isDireksiFormat) {
         return null;
       }
 
+      // ================================================================
+      // FORMAT BARU: Minute of Meeting (contoh: 21.12.26 Plan Pencarian Gudang KRW)
+      // ================================================================
+      if (isMomFormat && !/Revisi\/Tambahan|Topic Pembahasan/i.test(headerSample)) {
+        const out = [];
+        let groupNo = 0;
+        let inFooter = false;
+        for (let r = 24; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const bVal = String(row[1] ?? '').trim();
+          if (/^cc:?$/i.test(bVal)) {
+            inFooter = true;
+            break;
+          }
+          const gVal = String(row[6] ?? '').trim();
+          if (!romanRe.test(gVal)) continue;
+
+          const rClean = gVal.toLowerCase().replace(/\.$/, '');
+          let noDisp = '';
+          if (rClean === 'i') {
+            groupNo += 1;
+            noDisp = String(groupNo);
+          } else if (groupNo === 0) {
+            groupNo = 1;
+            noDisp = '1';
+          }
+
+          let desc = '';
+          for (let c = 7; c < Math.min(row.length, 28); c++) {
+            const v = String(row[c] ?? '').trim();
+            if (v) { desc = v; break; }
+          }
+          if (!desc) continue;
+
+          out.push({
+            no: noDisp,
+            roman: rClean + '.',
+            desc,
+            pic: normalizeDlpNameField(row[30]),
+            startDate: excelSerialToISO(row[35]),
+            dueDate: excelSerialToISO(row[40]),
+            atasan: normalizeDlpNameField(row[45]),
+            status: 'Open'
+          });
+        }
+        if (out.length) return out;
+      }
+
+      // ================================================================
+      // FORMAT LAMA: Direksi1809v1 (1., 2., 3., 4. + Revisi/Tambahan)
+      // ================================================================
       const out = [];
       let revGroupNo = 0;
 
@@ -1527,7 +1580,6 @@
         }
       }
 
-      // Helper untuk membaca blok nomor utama (1., 2., 3., 4., ...)
       const parseNumberedSection = (startR, endR) => {
         const headings = [];
         for (let r = startR; r < endR; r++) {
@@ -1601,10 +1653,8 @@
         }
       };
 
-      // Bagian 1: Sebelum Revisi/Tambahan Ibu
       parseNumberedSection(26, revStartIdx);
 
-      // Bagian 2: Setelah Revisi/Tambahan Ibu (grup Romawi reset mulai 1, 2, 3...)
       for (let r = revStartIdx; r < rows.length; r++) {
         const row = rows[r] || [];
         let romanVal = '';
