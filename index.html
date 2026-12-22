@@ -163,6 +163,30 @@
     </div>
   </div>
 
+  <!-- Modal: File Preview / Viewer -->
+  <div id="file-viewer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i class="fa-solid fa-eye text-blue-400 shrink-0"></i>
+          <div class="min-w-0">
+            <h3 id="viewer-title" class="font-semibold text-sm truncate">Pratinjau File</h3>
+            <p id="viewer-meta" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="viewer-download-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+            <i class="fa-solid fa-download"></i> Unduh
+          </button>
+          <button onclick="closeModal('file-viewer-modal')" class="text-slate-400 hover:text-white p-1">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+      </div>
+      <div id="viewer-body" class="p-5 overflow-auto flex-1 bg-slate-50 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
   <!-- Mobile Sidebar Backdrop -->
   <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-30 bg-slate-900/50 hidden lg:hidden"></div>
 
@@ -459,7 +483,12 @@
               </div>
               <p class="text-sm font-semibold text-slate-800">Tarik &amp; lepas file notulen di sini, atau klik untuk memilih</p>
               <p class="text-xs text-slate-500 mt-1"><strong>.CSV / .TXT</strong> di-parse otomatis (koma, titik koma, atau tab) • <strong>.PDF / .DOCX</strong> simulasi ekstraksi cerdas</p>
-              <p id="selected-file-badge" class="mt-2.5 hidden inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full"></p>
+              <div id="selected-file-actions" class="mt-3 hidden flex-wrap items-center justify-center gap-2">
+                <p id="selected-file-badge" class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full"></p>
+                <button type="button" onclick="event.stopPropagation(); previewPendingNotulenFile();" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1 rounded-full transition">
+                  <i class="fa-solid fa-eye"></i> Overview / Pratinjau File
+                </button>
+              </div>
             </div>
 
             <!-- Manual Paste Text Option -->
@@ -561,7 +590,12 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Upload File (PDF / DOCX / XLSX / JPG / PNG)</label>
-                <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xlsx,.csv,.jpg,.jpeg,.png" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl bg-slate-50 p-1" />
+                <div class="flex items-center gap-2">
+                  <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xlsx,.csv,.jpg,.jpeg,.png" class="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl bg-slate-50 p-1" />
+                  <button type="button" onclick="previewPendingAuditFile();" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+                    <i class="fa-solid fa-eye"></i> Pratinjau
+                  </button>
+                </div>
               </div>
               <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2.5 rounded-xl shadow-sm transition">
                 <i class="fa-solid fa-folder-plus"></i> Simpan File ke Repository ITD Audit
@@ -1223,6 +1257,154 @@
     }
 
     // =========================================================================
+    // FILE VIEWER / OVERVIEW ENGINE
+    // =========================================================================
+    let pendingNotulenFileObj = null;
+    let pendingNotulenTextContent = '';
+    let currentViewerDownloadFn = null;
+
+    function openFileViewer({ title, meta = '', fileName = '', mimeType = '', dataUrl = '', textContent = '', downloadFn = null }) {
+      document.getElementById('viewer-title').textContent = title || 'Pratinjau File';
+      document.getElementById('viewer-meta').textContent = meta || fileName || '';
+      const dlBtn = document.getElementById('viewer-download-btn');
+      currentViewerDownloadFn = downloadFn;
+      if (downloadFn) {
+        dlBtn.classList.remove('hidden');
+        dlBtn.onclick = () => downloadFn();
+      } else {
+        dlBtn.classList.add('hidden');
+        dlBtn.onclick = null;
+      }
+
+      const body = document.getElementById('viewer-body');
+      const ext = (fileName || title || '').split('.').pop().toLowerCase();
+
+      if (mimeType && mimeType.startsWith('image/') && dataUrl) {
+        body.innerHTML = `<div class="flex justify-center"><img src="${dataUrl}" alt="${escapeHtml(fileName)}" class="max-h-[70vh] rounded-xl border border-slate-200 shadow-sm object-contain" /></div>`;
+      } else if ((mimeType === 'application/pdf' || ext === 'pdf') && dataUrl) {
+        body.innerHTML = `<iframe src="${dataUrl}" class="w-full h-[70vh] rounded-xl border border-slate-200 bg-white"></iframe>`;
+      } else if (textContent) {
+        body.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-xs bg-white p-4 rounded-xl border border-slate-200 text-slate-800 leading-relaxed">${escapeHtml(textContent)}</pre>`;
+      } else if (dataUrl && (ext === 'txt' || ext === 'csv')) {
+        fetch(dataUrl).then(r => r.text()).then(t => {
+          body.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-xs bg-white p-4 rounded-xl border border-slate-200 text-slate-800 leading-relaxed">${escapeHtml(t)}</pre>`;
+        });
+      } else {
+        body.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-6 text-center space-y-2">
+            <i class="fa-regular fa-file-lines text-3xl text-slate-400"></i>
+            <p class="font-semibold text-slate-800">${escapeHtml(fileName || title)}</p>
+            <p class="text-xs text-slate-500">Format <strong>.${escapeHtml(ext || 'file')}</strong> tidak dapat dirender langsung di iframe browser. Gunakan tombol <strong>Unduh</strong> untuk membuka file di aplikasi terkait.</p>
+          </div>
+        `;
+      }
+      openModal('file-viewer-modal');
+    }
+
+    function previewPendingNotulenFile() {
+      if (!pendingNotulenFileObj && !pendingNotulenTextContent) {
+        showToast('Belum ada file notulen yang dipilih.', 'error');
+        return;
+      }
+      const file = pendingNotulenFileObj;
+      const name = file ? file.name : (currentPreviewFile || 'Notulen');
+      const dl = file ? () => {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        a.click();
+        URL.revokeObjectURL(url);
+      } : null;
+
+      if (file && file.type && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (e) => openFileViewer({ title: name, meta: `Overview sebelum upload • ${formatBytes(file.size)}`, fileName: name, mimeType: file.type, dataUrl: e.target.result, downloadFn: dl });
+        reader.readAsDataURL(file);
+      } else if (file && (file.type === 'application/pdf' || name.toLowerCase().endsWith('.pdf'))) {
+        const reader = new FileReader();
+        reader.onload = (e) => openFileViewer({ title: name, meta: `Overview sebelum upload • ${formatBytes(file.size)}`, fileName: name, mimeType: 'application/pdf', dataUrl: e.target.result, downloadFn: dl });
+        reader.readAsDataURL(file);
+      } else {
+        openFileViewer({
+          title: name,
+          meta: file ? `Overview sebelum upload • ${formatBytes(file.size)}` : 'Overview teks notulen',
+          fileName: name,
+          textContent: pendingNotulenTextContent || 'Pratinjau isi tidak tersedia untuk file biner ini.',
+          downloadFn: dl
+        });
+      }
+    }
+
+    function previewPendingAuditFile() {
+      const file = document.getElementById('doc-file').files[0];
+      if (!file) {
+        showToast('Pilih file ITD Audit terlebih dahulu untuk pratinjau.', 'error');
+        return;
+      }
+      const dl = () => {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const isText = file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.txt');
+        openFileViewer({
+          title: file.name,
+          meta: `Pratinjau sebelum upload • ${formatBytes(file.size)}`,
+          fileName: file.name,
+          mimeType: file.type,
+          dataUrl: e.target.result,
+          textContent: isText ? atob(e.target.result.split(',')[1] || '') : '',
+          downloadFn: dl
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function viewNotulenArchive(idx) {
+      const n = state.notulenArchives[idx];
+      if (!n) return;
+      const dl = n.dataUrl ? () => downloadNotulenArchive(idx) : null;
+      openFileViewer({
+        title: n.fileName,
+        meta: `Arsip Notulen ${n.source} • ${n.date} • ${n.count} AP`,
+        fileName: n.fileName,
+        mimeType: n.mimeType || '',
+        dataUrl: n.dataUrl || '',
+        textContent: n.textContent || '',
+        downloadFn: dl
+      });
+    }
+
+    function downloadNotulenArchive(idx) {
+      const n = state.notulenArchives[idx];
+      if (!n) return;
+      if (n.dataUrl) {
+        const a = document.createElement('a');
+        a.href = n.dataUrl;
+        a.download = n.fileName;
+        a.click();
+        showToast(`Mengunduh ${n.fileName}...`, 'info');
+      } else if (n.textContent) {
+        const blob = new Blob([n.textContent], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = n.fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Mengunduh ${n.fileName}...`, 'info');
+      } else {
+        showToast('File arsip ini hanya menyimpan metadata awal (belum ada isi file).', 'error');
+      }
+    }
+
+    // =========================================================================
     // 6. TAB 2: UPLOAD & AUTO-LIST NOTULENSI
     // =========================================================================
     function initUploadEvents() {
@@ -1243,15 +1425,22 @@
     }
 
     function handleNotulenFile(file) {
+      pendingNotulenFileObj = file;
+      pendingNotulenTextContent = '';
       currentPreviewFile = file.name;
+      const actions = document.getElementById('selected-file-actions');
       const badge = document.getElementById('selected-file-badge');
-      badge.innerHTML = `<i class="fa-solid fa-file-lines"></i> ${escapeHtml(file.name)}`;
-      badge.classList.remove('hidden');
+      badge.innerHTML = `<i class="fa-solid fa-file-lines"></i> ${escapeHtml(file.name)} (${formatBytes(file.size)})`;
+      actions.classList.remove('hidden');
+      actions.classList.add('flex');
 
       const ext = file.name.split('.').pop().toLowerCase();
       if (ext === 'csv' || ext === 'txt') {
         const reader = new FileReader();
-        reader.onload = (e) => parseRawLines(e.target.result);
+        reader.onload = (e) => {
+          pendingNotulenTextContent = e.target.result;
+          parseRawLines(e.target.result);
+        };
         reader.readAsText(file);
       } else {
         previewItems = [
@@ -1349,7 +1538,11 @@
     function clearPreview() {
       previewItems = [];
       currentPreviewFile = '';
-      document.getElementById('selected-file-badge').classList.add('hidden');
+      pendingNotulenFileObj = null;
+      pendingNotulenTextContent = '';
+      const actions = document.getElementById('selected-file-actions');
+      actions.classList.add('hidden');
+      actions.classList.remove('flex');
       document.getElementById('notulen-file-input').value = '';
       document.getElementById('paste-notulen-text').value = '';
       renderPreviewTable();
@@ -1380,7 +1573,32 @@
         addTrail('CREATE', id, `Ditambahkan dari notulen ${refName} (${source}).`);
       });
 
-      state.notulenArchives.unshift({ fileName: refName, source, date, count: valid.length });
+      const saveArchive = (dataUrl = '', mimeType = '') => {
+        state.notulenArchives.unshift({
+          fileName: refName,
+          source,
+          date,
+          count: valid.length,
+          dataUrl,
+          mimeType,
+          textContent: pendingNotulenTextContent || document.getElementById('paste-notulen-text').value.trim() || ''
+        });
+      };
+      if (pendingNotulenFileObj && pendingNotulenFileObj.size <= 10 * 1024 * 1024) {
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          saveArchive(ev.target.result, pendingNotulenFileObj.type || '');
+          await persist();
+          clearPreview();
+          renderNotulenArchives();
+          renderOverview();
+          renderMasterTable();
+          showToast(`${valid.length} Activity Plan berhasil disimpan ke Master Listing!`);
+        };
+        reader.readAsDataURL(pendingNotulenFileObj);
+        return;
+      }
+      saveArchive('', '');
       await persist();
       clearPreview();
       renderNotulenArchives();
@@ -1395,16 +1613,26 @@
         el.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada arsip notulen.</p>`;
         return;
       }
-      el.innerHTML = state.notulenArchives.map(n => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(n.fileName)}">${escapeHtml(n.fileName)}</div>
-            <div class="flex items-center gap-2 mt-1">
-              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getSourceBadge(n.source)}">${escapeHtml(n.source)}</span>
-              <span class="text-[11px] text-slate-500">${escapeHtml(n.date)}</span>
+      el.innerHTML = state.notulenArchives.map((n, idx) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(n.fileName)}">${escapeHtml(n.fileName)}</div>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getSourceBadge(n.source)}">${escapeHtml(n.source)}</span>
+                <span class="text-[11px] text-slate-500">${escapeHtml(n.date)}</span>
+              </div>
             </div>
+            <span class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg shrink-0">${n.count} AP</span>
           </div>
-          <span class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg shrink-0">${n.count} AP</span>
+          <div class="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
+            <button type="button" onclick="viewNotulenArchive(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+              <i class="fa-solid fa-eye"></i> View
+            </button>
+            <button type="button" onclick="downloadNotulenArchive(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+              <i class="fa-solid fa-download"></i> Unduh
+            </button>
+          </div>
         </div>
       `).join('');
     }
@@ -1537,6 +1765,7 @@
           <td class="px-4 py-3 text-xs text-slate-600"><i class="fa-regular fa-file mr-1 text-slate-400"></i>${escapeHtml(d.fileName)}<div class="text-[10px] text-slate-400">${escapeHtml(d.fileSize || '-')}</div></td>
           <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(d.uploadDate)}</td>
           <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+            <button onclick="viewAuditDoc('${d.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition"><i class="fa-solid fa-eye mr-1"></i>View</button>
             ${d.dataUrl
               ? `<button onclick="downloadAuditDoc('${d.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition"><i class="fa-solid fa-download mr-1"></i>Unduh</button>`
               : `<span class="text-[10px] text-slate-400 px-2">Metadata</span>`
@@ -1545,6 +1774,19 @@
           </td>
         </tr>
       `).join('');
+    }
+
+    function viewAuditDoc(id) {
+      const doc = state.auditDocs.find(d => d.id === id);
+      if (!doc) return;
+      openFileViewer({
+        title: `${doc.number} — ${doc.title}`,
+        meta: `${doc.type || 'LHA'} • Periode ${doc.period} • ${doc.fileName}`,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType || '',
+        dataUrl: doc.dataUrl || '',
+        downloadFn: doc.dataUrl ? () => downloadAuditDoc(id) : null
+      });
     }
 
     function downloadAuditDoc(id) {
