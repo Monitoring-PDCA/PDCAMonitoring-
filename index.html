@@ -8,6 +8,10 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
+  <!-- Mammoth.js for .docx preview -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <!-- SheetJS for .xlsx/.xls/.csv preview -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
@@ -477,7 +481,7 @@
 
             <!-- Drag & Drop Zone -->
             <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40 transition cursor-pointer">
-              <input id="notulen-file-input" type="file" accept=".csv,.txt,.pdf,.doc,.docx" class="hidden" />
+              <input id="notulen-file-input" type="file" accept=".csv,.txt,.xlsx,.xls,.pdf,.doc,.docx" class="hidden" />
               <div class="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-2.5">
                 <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
               </div>
@@ -591,7 +595,7 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Upload File (PDF / DOCX / XLSX / JPG / PNG)</label>
                 <div class="flex items-center gap-2">
-                  <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xlsx,.csv,.jpg,.jpeg,.png" class="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl bg-slate-50 p-1" />
+                  <input id="doc-file" type="file" accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.jpg,.jpeg,.png" class="flex-1 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-300 rounded-xl bg-slate-50 p-1" />
                   <button type="button" onclick="previewPendingAuditFile();" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
                     <i class="fa-solid fa-eye"></i> Pratinjau
                   </button>
@@ -1263,7 +1267,7 @@
     let pendingNotulenTextContent = '';
     let currentViewerDownloadFn = null;
 
-    function openFileViewer({ title, meta = '', fileName = '', mimeType = '', dataUrl = '', textContent = '', downloadFn = null }) {
+    async function openFileViewer({ title, meta = '', fileName = '', mimeType = '', dataUrl = '', textContent = '', downloadFn = null }) {
       document.getElementById('viewer-title').textContent = title || 'Pratinjau File';
       document.getElementById('viewer-meta').textContent = meta || fileName || '';
       const dlBtn = document.getElementById('viewer-download-btn');
@@ -1278,27 +1282,66 @@
 
       const body = document.getElementById('viewer-body');
       const ext = (fileName || title || '').split('.').pop().toLowerCase();
+      body.innerHTML = `<div class="py-10 text-center text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat pratinjau file...</div>`;
+      openModal('file-viewer-modal');
+
+      const dataUrlToArrayBuffer = (url) => {
+        const base64 = url.split(',')[1] || '';
+        const binary = atob(base64);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes.buffer;
+      };
 
       if (mimeType && mimeType.startsWith('image/') && dataUrl) {
         body.innerHTML = `<div class="flex justify-center"><img src="${dataUrl}" alt="${escapeHtml(fileName)}" class="max-h-[70vh] rounded-xl border border-slate-200 shadow-sm object-contain" /></div>`;
       } else if ((mimeType === 'application/pdf' || ext === 'pdf') && dataUrl) {
         body.innerHTML = `<iframe src="${dataUrl}" class="w-full h-[70vh] rounded-xl border border-slate-200 bg-white"></iframe>`;
+      } else if (ext === 'docx' && dataUrl && window.mammoth) {
+        try {
+          const arrayBuffer = dataUrlToArrayBuffer(dataUrl);
+          const result = await window.mammoth.convertToHtml({ arrayBuffer });
+          body.innerHTML = `<div class="bg-white p-6 rounded-xl border border-slate-200 prose prose-sm max-w-none text-slate-800 leading-relaxed">${result.value || '<p class="text-slate-400">Dokumen kosong.</p>'}</div>`;
+        } catch (err) {
+          body.innerHTML = `<div class="bg-white rounded-xl border border-rose-200 p-6 text-center text-xs text-rose-700">Gagal merender .docx: ${escapeHtml(err.message)}</div>`;
+        }
+      } else if (['xlsx', 'xls', 'ods'].includes(ext) && dataUrl && window.XLSX) {
+        try {
+          const arrayBuffer = dataUrlToArrayBuffer(dataUrl);
+          const wb = window.XLSX.read(arrayBuffer, { type: 'array' });
+          const sheetsHtml = wb.SheetNames.map((name, i) => {
+            const ws = wb.Sheets[name];
+            const tableHtml = window.XLSX.utils.sheet_to_html(ws, { id: `sheet-${i}` });
+            return `
+              <div class="mb-5">
+                <div class="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-t-lg border border-b-0 border-slate-200">Sheet: ${escapeHtml(name)}</div>
+                <div class="overflow-x-auto bg-white border border-slate-200 rounded-b-lg p-2 text-xs [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-200 [&_td]:px-2.5 [&_td]:py-1.5 [&_th]:border [&_th]:border-slate-200 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:bg-slate-50">${tableHtml}</div>
+              </div>
+            `;
+          }).join('');
+          body.innerHTML = sheetsHtml || '<p class="text-xs text-slate-400">Spreadsheet kosong.</p>';
+        } catch (err) {
+          body.innerHTML = `<div class="bg-white rounded-xl border border-rose-200 p-6 text-center text-xs text-rose-700">Gagal merender spreadsheet: ${escapeHtml(err.message)}</div>`;
+        }
       } else if (textContent) {
         body.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-xs bg-white p-4 rounded-xl border border-slate-200 text-slate-800 leading-relaxed">${escapeHtml(textContent)}</pre>`;
       } else if (dataUrl && (ext === 'txt' || ext === 'csv')) {
-        fetch(dataUrl).then(r => r.text()).then(t => {
-          body.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-xs bg-white p-4 rounded-xl border border-slate-200 text-slate-800 leading-relaxed">${escapeHtml(t)}</pre>`;
-        });
+        const t = await fetch(dataUrl).then(r => r.text());
+        body.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-xs bg-white p-4 rounded-xl border border-slate-200 text-slate-800 leading-relaxed">${escapeHtml(t)}</pre>`;
       } else {
+        const isSeedMetadata = !dataUrl;
         body.innerHTML = `
           <div class="bg-white rounded-xl border border-slate-200 p-6 text-center space-y-2">
             <i class="fa-regular fa-file-lines text-3xl text-slate-400"></i>
             <p class="font-semibold text-slate-800">${escapeHtml(fileName || title)}</p>
-            <p class="text-xs text-slate-500">Format <strong>.${escapeHtml(ext || 'file')}</strong> tidak dapat dirender langsung di iframe browser. Gunakan tombol <strong>Unduh</strong> untuk membuka file di aplikasi terkait.</p>
+            ${isSeedMetadata
+              ? `<p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 inline-block">Item ini hanya <strong>data contoh (metadata saja)</strong> tanpa isi file fisik. Upload ulang file <strong>.docx / .xlsx / .pdf / .csv</strong> asli agar bisa dilihat langsung di sini.</p>`
+              : `<p class="text-xs text-slate-500">Format <strong>.${escapeHtml(ext || 'file')}</strong> belum didukung untuk pratinjau langsung. Gunakan tombol <strong>Unduh</strong>.</p>`
+            }
           </div>
         `;
       }
-      openModal('file-viewer-modal');
     }
 
     function previewPendingNotulenFile() {
@@ -1353,13 +1396,20 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         const isText = file.name.toLowerCase().endsWith('.csv') || file.name.toLowerCase().endsWith('.txt');
+        let decodedText = '';
+        if (isText) {
+          try {
+            const b64 = e.target.result.split(',')[1] || '';
+            decodedText = new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+          } catch (_) {}
+        }
         openFileViewer({
           title: file.name,
           meta: `Pratinjau sebelum upload • ${formatBytes(file.size)}`,
           fileName: file.name,
           mimeType: file.type,
           dataUrl: e.target.result,
-          textContent: isText ? atob(e.target.result.split(',')[1] || '') : '',
+          textContent: decodedText,
           downloadFn: dl
         });
       };
